@@ -1,7 +1,8 @@
 // @ts-nocheck
 /* Copia del reproductor .hvl. El original (y la definición del formato) vive en
    Hyro visual/web-loops/site/hvl-player.js: si cambia allí, vuelve a copiarlo. Los loops se graban con
-   node web-loops/scripts/record.mjs --landing (escribe public/loops/). */
+   node web-loops/scripts/record.mjs --landing (escribe public/loops/).
+   Agregado solo en la web (consérvalo al volver a copiar): data-hvl-scale y data-hvl-tint (ver mountAll). */
 // Hyro Visual Loop (.hvl) player — replays recorded Canvas 2D draw calls on a <canvas>.
 // No dependencies. A .hvl file is gzip of:
 //   "HVL1" | u32 headerLength | header JSON | u32 opsLength | ops bytes | number bytes
@@ -95,6 +96,8 @@ export class Loop {
   /** Decodes the next frame; draws it when ctx is given. sx, sy: playback pixels per recorded pixel. */
   next(ctx, sx = 1, sy = 1) {
     if (this.frame >= this.n) this.rewind();
+    // web: dónde empieza este cuadro, para volver a dibujarlo (redraw) sin decodificar desde el principio
+    this.snap = [this.op, this.np, this.frame, this.prev];
     const { ops, nums } = this.d, prev = this.prev, cur = [];
     const count = this.varint(ops, 'op'), same = ops[this.op++] === 1, last = this.last.fill(0);
     const args = [];
@@ -112,6 +115,13 @@ export class Loop {
       if (ctx) this.apply(ctx, code, argc, args, spec, sx, sy);
     }
     this.prev = cur; this.frame++;
+  }
+  /** Web: vuelve a dibujar el último cuadro (otro tamaño, otro tinte) sin rebobinar. */
+  redraw(ctx, sx = 1, sy = 1) {
+    if (!this.snap) return false;
+    [this.op, this.np, this.frame, this.prev] = this.snap;
+    this.next(ctx, sx, sy);
+    return true;
   }
   /** Moves to frame `target`, decoding (not drawing) the frames in between. */
   seek(target) {
@@ -178,7 +188,42 @@ export class Loop {
   }
 }
 
-/** Mounts every <canvas data-hvl="url"> on the page: loads near the viewport, plays only while visible. */
+/* --- Agregado de la web: teñir un loop con el color de otra paleta ---
+   Los rojos de la grabación pasan al tono de destino conservando lo claros u oscuros que eran (los rosados
+   siguen siendo más claros y los guindas más oscuros); los blancos, grises y negros quedan igual. */
+const parseColor = (s) => {
+  let m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(s);
+  if (m) { const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255, m[2] ? parseInt(m[2], 16) / 255 : 1]; }
+  m = /^rgba?\(\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\s*\)$/i.exec(s);
+  return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null;
+};
+const toHsl = (r, g, b) => {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+  if (!d) return [0, 0, l];
+  const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, d / (1 - Math.abs(2 * l - 1)), l];
+};
+const fromHsl = (h, s, l) => {
+  const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return [f(0), f(8), f(4)].map((v) => Math.round(v * 255));
+};
+export function tintColor(s, target) {
+  const c = parseColor(s), t = parseColor(target);
+  if (!c || !t) return s;
+  const [h, sat, l] = toHsl(c[0], c[1], c[2]);
+  const away = Math.min(Math.abs(h - 355), 360 - Math.abs(h - 355));
+  if (sat < .3 || l < .08 || l > .97 || away > 28) return s;
+  const [th, ts, tl] = toHsl(t[0], t[1], t[2]), BASE = .58; // claridad del rojo de Hyro
+  const nl = l >= BASE ? tl + ((l - BASE) / (1 - BASE)) * (1 - tl) * .96 : tl * (l / BASE);
+  const [r, g, b] = fromHsl(th, Math.min(1, ts * Math.min(1, sat + .1)), Math.max(0, Math.min(1, nl)));
+  return c[3] === 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${c[3]})`;
+}
+
+/** Mounts every <canvas data-hvl="url"> on the page: loads near the viewport, plays only while visible.
+    Web: data-hvl-scale="2" dibuja a más resolución (un lienzo dentro de algo ampliado con transform),
+    data-hvl-tint="#color[,#fondo]" tiñe los rojos y cambia el fondo (cambiar cualquiera de los dos no recarga) y
+    data-hvl-free hace que el loop no siga el reloj común (empieza en su primer cuadro y sigue de donde iba). */
 export function mountAll(root = document) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const players = [];
@@ -193,28 +238,48 @@ export function mountAll(root = document) {
     for (const p of players) {
       if (!p.loop || !p.visible) continue;
       any = true;
-      const target = reduced.matches ? 0 : Math.floor(elapsed * p.loop.fps) % p.loop.n;
+      // web: con data-hvl-free el loop arranca en su primer cuadro y sigue de donde iba al volver a verse, en vez
+      // de adelantarse hasta el reloj común (decodificar cientos de cuadros de golpe da un tirón)
+      const ticks = Math.floor(elapsed * p.loop.fps);
+      if (p.free && p.offset === null) p.offset = ticks - p.resume;
+      const target = reduced.matches ? 0 : ((((p.free ? ticks - p.offset : ticks) % p.loop.n) + p.loop.n) % p.loop.n);
       if (target === p.drawn && !p.dirty) continue;
-      const c = p.canvas, dpr = Math.min(2, devicePixelRatio || 1);
-      const w = Math.max(1, Math.round(c.clientWidth * dpr)), h = Math.max(1, Math.round(c.clientHeight * dpr));
+      const c = p.canvas, dpr = Math.min(2, devicePixelRatio || 1) * Math.min(3, Math.max(.2, +c.dataset.hvlScale || 1));
+      const w = Math.max(1, Math.min(2400, Math.round(c.clientWidth * dpr))), h = Math.max(1, Math.min(1600, Math.round(c.clientHeight * dpr)));
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-      p.loop.seek(target);
       const ctx = p.ctx, d = p.loop.d;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = d.bg; ctx.fillRect(0, 0, w, h);
-      p.loop.next(ctx, w / d.w, h / d.h);
+      // el mismo cuadro otra vez (cambió el tamaño o el tinte): se redibuja sin rebobinar todo el loop
+      if (!(target === p.drawn && p.loop.redraw(ctx, w / d.w, h / d.h))) {
+        p.loop.seek(target);
+        p.loop.next(ctx, w / d.w, h / d.h);
+      }
       p.drawn = target; p.dirty = false;
     }
     if (any && !reduced.matches) schedule();
   };
   const schedule = () => { if (!scheduled) scheduled = requestAnimationFrame(frame); };
+  // web: el tinte cambia los colores del loop que ya está sonando, sin perder el cuadro en el que va
+  const tint = p => {
+    if (!p.loop || !p.base) return;
+    const key = p.canvas.dataset.hvlTint || '';
+    if (p.tint === key) return;
+    p.tint = key;
+    const [color, bg] = key.split(',');
+    p.loop.d = key ? { ...p.base, strings: color ? p.base.strings.map(s => tintColor(s, color)) : p.base.strings, bg: bg || p.base.bg } : p.base;
+    p.loop.grads = new WeakMap();
+    p.canvas.style.background = p.loop.d.bg; p.dirty = true;
+  };
   // The old loop keeps playing until the new one is ready, so switching theme never flashes.
   const request = p => {
     p.requested = true;
     const url = p.canvas.dataset.hvl;
     fetchLoop(url).then(data => {
       if (p.canvas.dataset.hvl !== url) return;
-      p.loop = new Loop(data); p.canvas.style.background = data.bg; p.dirty = true; schedule();
+      p.base = data; p.loop = new Loop(data); p.tint = null; tint(p);
+      p.offset = null; p.resume = 0; p.drawn = -1;
+      p.canvas.style.background = p.loop.d.bg; p.dirty = true; schedule();
     }).catch(error => console.warn(error));
   };
   const near = new IntersectionObserver(entries => {
@@ -225,18 +290,30 @@ export function mountAll(root = document) {
   }, { rootMargin: '600px 0px' });
   // Changing data-hvl (a theme switch, say) loads the new loop in place.
   const swapped = new MutationObserver(records => {
-    for (const record of records) { const p = players.find(q => q.canvas === record.target); if (p) request(p); }
+    for (const record of records) {
+      const p = players.find(q => q.canvas === record.target);
+      if (!p) continue;
+      if (record.attributeName === 'data-hvl') request(p);
+      else if (record.attributeName === 'data-hvl-tint') tint(p);
+      else p.dirty = true;
+    }
+    schedule();
   });
   const seen = new IntersectionObserver(entries => {
-    for (const entry of entries) { const p = players.find(q => q.canvas === entry.target); p.visible = entry.isIntersecting; p.dirty = true; }
+    for (const entry of entries) {
+      const p = players.find(q => q.canvas === entry.target);
+      if (p.free && entry.isIntersecting && !p.visible && p.loop) { p.offset = null; p.resume = p.drawn >= 0 ? (p.drawn + 1) % p.loop.n : 0; }
+      p.visible = entry.isIntersecting; p.dirty = true;
+    }
     schedule();
   });
   const resized = new ResizeObserver(() => { for (const p of players) p.dirty = true; schedule(); });
   for (const canvas of root.querySelectorAll('canvas[data-hvl]')) {
-    const p = { canvas, ctx: canvas.getContext('2d'), loop: null, visible: false, requested: false, drawn: -1, dirty: true };
+    const p = { canvas, ctx: canvas.getContext('2d'), loop: null, visible: false, requested: false, drawn: -1, dirty: true,
+      free: canvas.hasAttribute('data-hvl-free'), offset: null, resume: 0 };
     players.push(p);
     near.observe(canvas); seen.observe(canvas); resized.observe(canvas);
-    swapped.observe(canvas, { attributes: true, attributeFilter: ['data-hvl'] });
+    swapped.observe(canvas, { attributes: true, attributeFilter: ['data-hvl', 'data-hvl-tint', 'data-hvl-scale'] });
   }
   reduced.addEventListener('change', () => { for (const p of players) p.dirty = true; schedule(); });
   return players;

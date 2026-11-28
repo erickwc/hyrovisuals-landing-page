@@ -1,0 +1,24 @@
+---
+/* La barra que aparece al pasar el cursor por la franja del programa (src/main.ts de Hyro visual): el logo y,
+   a la derecha, fijar, colocar arriba, pantalla completa, modo individual, cuadrícula, presets y Personalizar.
+   data-tip es el texto que muestra el programa; tour.ts lo enseña debajo del botón (.hv-tip). */
+import Icon from '../Icon.astro';
+import { useDict, type Lang } from '../../i18n';
+interface Props { lang: Lang }
+const bar = useDict(Astro.props.lang).mk.bar;
+const BUTTONS = [
+  ['pin', 'pin', bar.pin], ['top', 'top', bar.top], ['full', 'fullscreen', bar.full],
+  ['individual', 'grid', bar.individual], ['grid', 'table', bar.grid], ['presets', 'folder', bar.presets],
+] as const;
+---
+<div class="hv-bar">
+  <span class="hv-logo">HYRO VISUALS</span>
+  <span class="hv-btns">
+    {BUTTONS.map(([id, icon, tip]) => <span class="hv-btn" data-bar={id} data-tip={tip}><Icon name={icon} /></span>)}
+    <i class="hv-sep"></i>
+    <span class="hv-btn hv-acc" data-bar="customize" data-tip={bar.customize}><Icon name="sliders" /></span>
+    <span class="hv-btn"><Icon name="minus" /></span>
+    <span class="hv-btn"><Icon name="close" /></span>
+  </span>
+  <span class="hv-tip"></span>
+</div>

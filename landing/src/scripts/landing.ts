@@ -4,14 +4,54 @@ import { fetchAccount, fetchPlans, fetchReviews, subscribe, type Plan, type Revi
 // @ts-ignore: reproductor en JS puro (copia de Hyro visual/web-loops/site/hvl-player.js)
 import { mountAll } from '../lib/hvl-player.js';
 import { planName, priceParts, invoiceNo, barcodeText, ticketDate, barcodePath } from '../lib/ticket';
+import { tour } from './tour';
 
 const $ = <T extends Element = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s);
 const $$ = <T extends Element = HTMLElement>(s: string, r: ParentNode = document) => Array.from(r.querySelectorAll<T>(s));
 const root = document.documentElement;
-const lang = root.lang === 'en' ? 'en' : 'es';
+// el idioma puede cambiar sin recargar (swapLanguage): se lee cada vez
+const lang = () => (root.lang === 'en' ? 'en' : 'es');
 const safe = (name: string, fn: () => void) => {
   try { fn(); } catch (err) { console.error('[Hyro] ' + name, err); }
 };
+
+/* ---------- Idioma: cambia los textos aquí mismo, sin recargar ni moverse ----------
+   ES (/) y EN (/en/) salen de las mismas plantillas: se trae la otra página y se copian, nodo por nodo, sus
+   textos y los atributos que llevan texto. Lo que arman los scripts (planes, reseñas, búsqueda, recorrido,
+   nombres de las gráficas) se vuelve a pintar con el evento lang:change, que lleva la otra página. */
+const TEXT_ATTRS = ['aria-label', 'title', 'alt', 'placeholder', 'href', 'data-tip', 'data-names', 'data-empty', 'data-verified',
+  'data-suggest', 'data-new', 'data-msg', 'data-lang', 'data-index', 'data-i18n', 'data-anon'];
+// partes que arman los scripts: no se comparan (se repintan con lang:change)
+const OWN_PARTS = '#searchResults, #reviews, #buyPlans, script, style, template, canvas, svg';
+function syncNode(a: Node, b: Node, miss: { n: number }) {
+  if (a.nodeType === Node.TEXT_NODE) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  const ea = a as Element, eb = b as Element;
+  if (ea.tagName !== eb.tagName) { miss.n++; return; }
+  for (const name of TEXT_ATTRS) {
+    // «Mi cuenta» lleva al panel del administrador si corresponde (lo decide account())
+    if (name === 'href' && ea.matches('.nav-account, .mm-account')) continue;
+    const v = eb.getAttribute(name);
+    if (v !== null && ea.getAttribute(name) !== v) ea.setAttribute(name, v);
+  }
+  if (ea.matches(OWN_PARTS)) return;
+  const kids = (n: Node) => Array.from(n.childNodes).filter((c) => c.nodeType === Node.ELEMENT_NODE || c.nodeType === Node.TEXT_NODE);
+  const ka = kids(a), kb = kids(b);
+  if (ka.length !== kb.length) { miss.n++; return; }
+  ka.forEach((c, i) => (c.nodeType === kb[i].nodeType ? syncNode(c, kb[i], miss) : miss.n++));
+}
+function swapLanguage(doc: Document, href: string) {
+  const miss = { n: 0 };
+  syncNode(document.body, doc.body, miss);
+  root.lang = doc.documentElement.lang;
+  document.title = doc.title;
+  for (const sel of ['meta[name="description"]', 'meta[property="og:title"]', 'meta[property="og:description"]', 'meta[property="og:url"]', 'meta[property="og:locale"]', 'link[rel="canonical"]']) {
+    const from = doc.head.querySelector(sel), to = document.head.querySelector(sel);
+    for (const name of ['content', 'href']) { const v = from?.getAttribute(name); if (to && v != null) to.setAttribute(name, v); }
+  }
+  history.replaceState(history.state, '', href + location.hash);
+  document.dispatchEvent(new CustomEvent<Document>('lang:change', { detail: doc }));
+  if (miss.n) console.info('[Hyro] idioma: partes que no se compararon', miss.n);
+}
 
 /* ---------- Navegación: barra al bajar, menú móvil, tema e idioma ---------- */
 function nav() {
@@ -32,17 +72,30 @@ function nav() {
     document.dispatchEvent(new Event('theme:change'));
   });
 
-  // botón de idioma: cada clic cambia al otro (ES ↔ EN) y abre esa página en la misma sección.
-  // El idioma elegido se recuerda (boot.js lleva a /en/ si corresponde).
+  // botón de idioma: cada clic cambia al otro (ES ↔ EN) aquí mismo (swapLanguage): solo cambian los textos.
+  // La otra página se trae al pasar el cursor por el botón, para que el cambio sea inmediato. El idioma elegido
+  // se recuerda (boot.js lleva a /en/ si corresponde). Si algo falla, se abre la otra página como antes.
   const toggle = $<HTMLAnchorElement>('#langToggle')!;
-  toggle.addEventListener('click', (e) => {
+  let other: Promise<Document> | null = null;
+  const fetchOther = () => (other ??= fetch(toggle.getAttribute('href')!)
+    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); })
+    .then((html) => new DOMParser().parseFromString(html, 'text/html')));
+  const warm = () => { fetchOther().catch(() => { other = null; }); };
+  toggle.addEventListener('pointerenter', warm);
+  toggle.addEventListener('focus', warm);
+  toggle.addEventListener('click', async (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // abrir en otra pestaña sigue funcionando
     e.preventDefault();
+    const href = toggle.getAttribute('href')!;
+    try { localStorage.setItem('hyro.lang', toggle.dataset.lang!); } catch {}
     try {
-      localStorage.setItem('hyro.lang', toggle.dataset.lang!);
-      sessionStorage.setItem('hyro.keep', JSON.stringify(here()));
-    } catch {}
-    location.href = toggle.getAttribute('href')!;
+      swapLanguage(await fetchOther(), href);
+      other = null; // ahora el botón apunta al idioma de antes
+    } catch (err) {
+      console.warn('[Hyro] idioma', err);
+      try { sessionStorage.setItem('hyro.keep', JSON.stringify(here())); } catch {}
+      location.href = href;
+    }
   });
 }
 
@@ -50,7 +103,15 @@ function nav() {
 function stage() {
   const st = $('#stage')!;
   const pools: Record<string, string[]> = JSON.parse(st.dataset.pools!);
-  const names: Record<string, string> = JSON.parse(st.dataset.names!);
+  // los nombres en el idioma de ahora (cambia sin recargar): se leen cada vez
+  const names = (): Record<string, string> => JSON.parse(st.dataset.names!);
+  const label = (tile: HTMLElement) => {
+    const c = $<HTMLCanvasElement>('canvas', tile)!, n = names()[c.dataset.loop!];
+    if (!n) return;
+    c.setAttribute('aria-label', n);
+    $('.tile-name', tile)!.textContent = n;
+  };
+  document.addEventListener('lang:change', () => $$('[data-slot]', st).forEach(label));
   const theme = () => (root.dataset.theme === 'light' ? 'light' : 'dark');
   // cada canvas reproduce la grabación de su gráfica y tema; al cambiar, el reproductor carga la nueva sin parpadeo
   const load = () => $$<HTMLCanvasElement>('canvas[data-loop]', st).forEach((c) => {
@@ -72,118 +133,11 @@ function stage() {
     step[slot] = ((step[slot] ?? 0) + 1) % pools[slot].length;
     const id = pools[slot][step[slot]];
     $$(`[data-slot="${slot}"]`, st).forEach((tile) => {
-      const c = $<HTMLCanvasElement>('canvas', tile)!;
-      c.dataset.loop = id;
-      c.setAttribute('aria-label', names[id]);
-      $('.tile-name', tile)!.textContent = names[id];
+      $<HTMLCanvasElement>('canvas', tile)!.dataset.loop = id;
+      label(tile);
     });
     load();
   }, 6000);
-}
-
-/* ---------- En acción: pasos del recorrido ---------- */
-function tour() {
-  const el = $('#tour')!, shot = $('#tourShot')!, focus = $('#tourFocus')!, img = $<HTMLImageElement>('#tourImg')!, video = $<HTMLVideoElement>('#tourVideo')!;
-  // por paso: [captura, x, y, ancho, alto] (en % de la captura)
-  const STEPS: [string, number, number, number, number][] = JSON.parse(el.dataset.steps!);
-  const cards = $$('#tourCards .t-card');
-  let cur = 0;
-
-  // Secuencias: el cursor va al botón, «hace clic» y la captura siguiente se funde sobre la anterior.
-  type Tile = { id: string; x: number; y: number; w: number; h: number };
-  type Frame = { src: string; x: number; y: number; tiles?: Tile[]; live?: Record<string, string> };
-  type Seq = { w: number; h: number; frames: Frame[] };
-  const seqBox = $('#tourSeq')!, liveBox = $('.tour-live', seqBox)!;
-  const [layerA, layerB] = $$<HTMLImageElement>('img', seqBox), cursor = $('.tour-cursor', seqBox)!;
-  // gráficas de la franja en vivo: un canvas sobre cada recuadro de la captura, con la grabación de esa temática;
-  // donde no hay grabación (demasiado pesada) se ve la captura quieta
-  const liveCanvases = new Map<string, HTMLCanvasElement>();
-  let liveMounted = false;
-  const showLive = (f: Frame) => {
-    for (const t of f.tiles ?? []) {
-      const url = f.live?.[t.id];
-      let c = liveCanvases.get(t.id);
-      if (!c && url) {
-        c = document.createElement('canvas');
-        c.dataset.hvl = url;
-        liveBox.append(c);
-        liveCanvases.set(t.id, c);
-      }
-      if (!c) continue;
-      Object.assign(c.style, { left: t.x + '%', top: t.y + '%', width: t.w + '%', height: t.h + '%' });
-      c.hidden = !url;
-      if (url && c.dataset.hvl !== url) c.dataset.hvl = url;
-    }
-    if (!liveMounted && liveCanvases.size) { liveMounted = true; mountAll(liveBox as unknown as Document); }
-  };
-  // las grabaciones de la temática siguiente, ya en caché cuando llegue el clic
-  const warm = (f: Frame) => Object.values(f.live ?? {}).forEach((u) => fetch(u).catch(() => {}));
-  const manifests = new Map<string, Promise<Seq>>();
-  let run = 0;
-  const wait = (ms: number, token: number) => new Promise<boolean>((r) => setTimeout(() => r(token === run), ms));
-  const loaded = (im: HTMLImageElement, src: string) => new Promise<void>((r) => { if (im.src.endsWith(src) && im.complete) return r(); im.onload = im.onerror = () => r(); im.src = src; });
-  const point = (f: { x: number; y: number }) => { cursor.style.left = f.x + '%'; cursor.style.top = f.y + '%'; };
-  async function sequence(name: string) {
-    const token = ++run;
-    seqBox.hidden = !name;
-    if (!name) return;
-    if (!manifests.has(name)) manifests.set(name, fetch(`/tour/${name}.json`).then((r) => r.json()));
-    const { frames } = await manifests.get(name)!;
-    if (token !== run) return;
-    let front = layerA, back = layerB, i = 0;
-    await loaded(front, frames[0].src);
-    front.classList.add('is-on'); back.classList.remove('is-on');
-    point(frames[0]);
-    showLive(frames[0]);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    // cada cambio: el cursor va al botón → clic → la captura cambia de golpe (sin fundido, que se veía doble)
-    // y la franja queda a la vista un rato antes del siguiente
-    while (await wait(1700, token)) {
-      const next = (i + 1) % frames.length, f = frames[next];
-      const ready = loaded(back, f.src); // se descarga mientras el cursor viaja
-      warm(f);
-      point(f);
-      if (!(await wait(950, token))) return;
-      cursor.classList.add('is-click');
-      await ready;
-      if (token !== run) return;
-      back.classList.add('is-on'); front.classList.remove('is-on');
-      [front, back] = [back, front];
-      showLive(f);
-      i = next;
-      setTimeout(() => cursor.classList.remove('is-click'), 220);
-      new Image().src = frames[(next + 1) % frames.length].src; // la que sigue, ya en caché
-    }
-  }
-  const go = (i: number) => {
-    cur = (i + cards.length) % cards.length;
-    const [name, x, y, w, h] = STEPS[cur];
-    // un paso puede ser un video de la app («video:modo:16/9» → /tour/modo.mp4 en un recuadro 16:9,
-    // con su portada mientras carga); las capturas usan la proporción por defecto del recuadro
-    const [, clip = '', ratio = ''] = name.startsWith('video:') ? name.split(':') : [];
-    shot.style.aspectRatio = ratio.replace('/', ' / ');
-    // o una secuencia de capturas («seq:style-en» → /tour/style-en.json), con su primera captura de base
-    const seq = name.startsWith('seq:') ? name.slice(4) : '';
-    sequence(seq);
-    const src = seq ? `/tour/${seq}-01.webp` : `/tour/${clip || name}.webp`;
-    if (!img.src.endsWith(src)) img.src = src;
-    video.hidden = !clip;
-    if (clip) {
-      if (!video.src.endsWith(`/tour/${clip}.mp4`)) video.src = `/tour/${clip}.mp4`;
-      video.currentTime = 0;
-      video.play().catch(() => {});
-    } else video.pause();
-    img.alt = $('.t-title', cards[cur])!.textContent ?? '';
-    focus.hidden = w >= 100 && h >= 100;
-    focus.style.cssText = `--x:${x}%;--y:${y}%;--w:${w}%;--h:${h}%`;
-    cards.forEach((c, k) => c.setAttribute('aria-selected', String(k === cur)));
-    const c = cards[cur], box = c.parentElement!;
-    box.scrollTo({ left: c.offsetLeft - box.clientWidth / 2 + c.clientWidth / 2 });
-  };
-  cards.forEach((c) => c.addEventListener('click', () => go(+c.dataset.i!)));
-  $('#tourPrev')!.addEventListener('click', () => go(cur - 1));
-  $('#tourNext')!.addEventListener('click', () => go(cur + 1));
-  document.addEventListener('tour:go', (e) => go((e as CustomEvent<number>).detail));
 }
 
 /* ---------- Gráficas: el salto desde la búsqueda ---------- */
@@ -258,7 +212,8 @@ function account() {
 /* ---------- Compra: plan elegido en el ticket ---------- */
 function buy() {
   const fs = $<HTMLFieldSetElement>('#buyPlans')!;
-  const t = JSON.parse(fs.dataset.i18n!) as { names: Record<string, string>; keyShort: string[]; months: string[]; invoice: string; preparing: string };
+  type T = { names: Record<string, string>; keyShort: string[]; months: string[]; invoice: string; preparing: string };
+  let t = JSON.parse(fs.dataset.i18n!) as T;
   let plans: Plan[] = JSON.parse(fs.dataset.plans!);
   const btn = $<HTMLAnchorElement>('#buyBtn')!, label = $('.tk-cta-label', btn)!;
   const ticket = $('#ticket')!;
@@ -306,6 +261,12 @@ function buy() {
   addEventListener('resize', notch);
   document.fonts?.ready.then(notch);
   render();
+  // otro idioma: los nombres de los planes y el ticket se vuelven a armar con sus textos
+  document.addEventListener('lang:change', () => {
+    t = JSON.parse(fs.dataset.i18n!) as T;
+    buildPlans();
+    render();
+  });
 
   // precios del panel admin, por si cambiaron después de publicar
   fetchPlans().then((next) => {
@@ -354,26 +315,34 @@ function reviews() {
       `<blockquote class="rv-q">“${esc(r.text)}”</blockquote><figcaption class="rv-who"><span class="rv-av">${r.avatarUrl ? `<img src="${esc(r.avatarUrl)}" alt="" width="38" height="38" loading="lazy">` : esc(initials(r.name))}</span><span><b>${esc(r.name || box.dataset.anon!)}</b><small>${esc(box.dataset.verified!)}</small></span></figcaption>`);
     return fig;
   };
-  fetchReviews().then((list) => {
+  let shown: Review[] | null = null; // las que trajo Supabase (para repintarlas si cambia el idioma)
+  const paint = (list: Review[]) => {
+    shown = list;
     if (!list.length) { box.innerHTML = `<p class="rv-empty">${esc(box.dataset.empty!)}</p>`; return; }
     box.replaceChildren(...list.map(card));
-  }).catch((e) => console.warn('[Hyro] reseñas', e.message));
+  };
+  fetchReviews().then(paint).catch((e) => console.warn('[Hyro] reseñas', e.message));
+  // otro idioma: las mismas reseñas con sus rótulos («Cliente verificado»…); sin Supabase, las de la otra página
+  document.addEventListener('lang:change', (e) => {
+    if (shown) paint(shown);
+    else box.innerHTML = (e as CustomEvent<Document>).detail.querySelector('#reviews')?.innerHTML ?? box.innerHTML;
+  });
 }
 
 /* ---------- Newsletter ---------- */
 function newsletter() {
   const form = $<HTMLFormElement>('#newsForm')!, input = $<HTMLInputElement>('#newsEmail')!, consent = $<HTMLInputElement>('#newsConsent')!;
   const msg = $('#newsMsg')!, btn = $<HTMLButtonElement>('button[type="submit"]', form)!;
-  const m = JSON.parse(form.dataset.msg!) as Record<'ok' | 'err' | 'consent' | 'fail', string>;
   const say = (text: string, err = false) => { msg.textContent = text; msg.classList.toggle('err', err); };
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const m = JSON.parse(form.dataset.msg!) as Record<'ok' | 'err' | 'consent' | 'fail', string>; // del idioma de ahora
     const email = input.value.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { say(m.err, true); input.focus(); return; }
     if (!consent.checked) { say(m.consent, true); consent.focus(); return; }
     btn.disabled = true;
     try {
-      await subscribe(email, lang);
+      await subscribe(email, lang());
       say(m.ok);
       form.reset();
     } catch {
@@ -388,7 +357,8 @@ function newsletter() {
 function search() {
   const box = $('#search')!, input = $<HTMLInputElement>('#searchInput')!, list = $('#searchResults')!;
   type Entry = { t: string; s: string; tag: string; href: string; i?: number };
-  const index: Entry[] = JSON.parse(box.dataset.index!);
+  let index: Entry[] = JSON.parse(box.dataset.index!);
+  document.addEventListener('lang:change', () => { index = JSON.parse(box.dataset.index!); });
   const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   let results: Entry[] = [];
@@ -444,21 +414,21 @@ function here() {
   const top = scrollY + ($('#nav')?.offsetHeight ?? 0) + 1;
   const marks = $$<HTMLElement>('main section[id], #funciones, footer[id]').filter((s) => s.offsetTop <= top);
   const at = marks.sort((a, b) => b.offsetTop - a.offsetTop)[0];
-  const step = $$('#tourCards .t-card').findIndex((c) => c.getAttribute('aria-selected') === 'true');
-  return at ? { id: at.id, offset: scrollY - at.offsetTop, step } : { id: '', offset: scrollY, step };
+  const card = Number($('#tour')?.dataset.card ?? 0); // tarjeta de «Así funciona» (también las de entrada)
+  return at ? { id: at.id, offset: scrollY - at.offsetTop, card } : { id: '', offset: scrollY, card };
 }
+// Solo si el cambio de idioma tuvo que abrir la otra página (swapLanguage falló): vuelve al mismo lugar y paso.
 function keepPlace() {
-  let saved: { id: string; offset: number; step: number } | null = null;
+  let saved: { id: string; offset: number; card: number } | null = null;
   try { saved = JSON.parse(sessionStorage.getItem('hyro.keep') || 'null'); sessionStorage.removeItem('hyro.keep'); } catch {}
   if (!saved) return;
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-  if (saved.step > 0) document.dispatchEvent(new CustomEvent('tour:go', { detail: saved.step }));
+  if (saved.card > 0) document.dispatchEvent(new CustomEvent('tour:card', { detail: saved.card }));
   const go = () => {
     const at = saved!.id ? document.getElementById(saved!.id) : null;
     scrollTo({ top: (at ? at.offsetTop : 0) + saved!.offset, behavior: 'instant' });
   };
   go();
-  // otra vez cuando terminan de cargar fuentes e imágenes, por si algo cambió de alto
   document.fonts?.ready.then(go);
   addEventListener('load', go, { once: true });
 }

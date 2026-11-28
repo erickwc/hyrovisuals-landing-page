@@ -21,6 +21,8 @@ const names = Object.fromEntries(Object.values(POOL).flat().map((id) => [id, gra
 const DESK = [['threads', 'synapse', 'vumodern'], ['phasecore', 'wavetrail', 'rgbwaves', 'dynamics']];
 const MOB = [['threads', 'synapse'], ['vumodern', 'dynamics'], ['wavetrail', 'phasecore'], ['rgbwaves']];
 const sum = (row: string[]) => row.reduce((t, id) => t + AR[id], 0);
+// «A tu estilo»: el rojo de Hyro y cinco paletas del programa (Salvia, Ámbar, Lavanda, Glaciar, Rosa nocturna)
+const SWATCHES = ['#ff2a3d', '#b5f3cc', '#f5cf89', '#c9b6ff', '#62dbef', '#f8b4c7'];
 ---
 <section class="hero" id="inicio">
   <div class="wrap">
@@ -61,8 +63,30 @@ const sum = (row: string[]) => row.reduce((t, id) => t + AR[id], 0);
         <span class="stage-live"><span class="dot" aria-hidden="true"></span>{d.feat.live}</span>
         <span>{d.feat.caption}</span>
       </div>
+      <!-- las tres ideas de Hyro, cada una con un dibujito en el mismo trazo de «Así funciona»: la franja con las
+           ventanas que se acomodan debajo, la misma onda pasando por las paletas y los dos sistemas -->
       <ul class="stage-feats">
-        {d.feat.items.map(([t, desc], i) => <li><span class="sf-num">{String(i + 1).padStart(2, '0')}</span><h3>{t}</h3><p>{desc}</p></li>)}
+        {d.feat.items.map(([t, desc], i) => (
+          <li class={`sf sf-k${i}`}>
+            <div class="sf-art" aria-hidden="true">
+              {i === 0 && (
+                <span class="sf-mon">
+                  <span class="sf-bars">{Array.from({ length: 11 }, (_, k) => <i style={`--k:${k}`}></i>)}</span>
+                  <i class="sf-win sf-wa"></i><i class="sf-win sf-wb"></i>
+                </span>
+              )}
+              {i === 1 && (
+                <span class="sf-style">
+                  <svg viewBox="0 0 132 28"><path d="M2 14 Q10 1 18 14 T34 14 T50 14 T66 14 T82 14 T98 14 T114 14 T130 14" /></svg>
+                  <span class="sf-dots">{SWATCHES.map((c) => <i style={`--c:${c}`}></i>)}<b></b></span>
+                </span>
+              )}
+              {i === 2 && <span class="sf-os"><span><Icon name="apple" /></span><span><Icon name="windowsNew" /></span></span>}
+            </div>
+            <div class="sf-head"><span class="sf-num">{String(i + 1).padStart(2, '0')}</span><h3>{t}</h3></div>
+            <p>{desc}</p>
+          </li>
+        ))}
       </ul>
     </div>
   </div>

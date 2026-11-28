@@ -1,0 +1,139 @@
+---
+/* Un DAW dibujado para «Así funciona», con el aspecto de los que usan los productores (sin nombres ni logos):
+   kind="arrange": vista de arreglo (navegador a la izquierda, pistas con clips de color, mezclador a la derecha y
+   dispositivos abajo); kind="pattern": rack de canales con pasos, playlist de patrones y mezclador.
+   Ocupa la caja que lo contiene. .daw-move es lo que baja cuando Hyro ajusta las ventanas; .daw-fixed queda
+   abajo (así la ventana «se achica» sin animar alturas). */
+import Icon from '../Icon.astro';
+import { useDict, type Lang } from '../../i18n';
+interface Props { lang: Lang; kind: 'arrange' | 'pattern'; class?: string }
+const { lang, kind, class: cls } = Astro.props;
+const mk = useDict(lang).mk;
+
+let seed = kind === 'arrange' ? 7 : 19;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const C = { pink: '#f2a1b5', purple: '#b89cec', khaki: '#d8b56c', salmon: '#f08e86', blue: '#8fb7f0', green: '#8fcf7e', orange: '#f2a14a' };
+
+// --- vista de arreglo: [pista, color, clips [compás, compases], midi?]
+const BARS = 16;
+const TRACKS: [string, string, [number, number][], boolean][] = [
+  ['1 Pad', C.purple, [[0, 8], [8, 8]], true], ['2 Pad', C.purple, [[0, 16]], true], ['3 Pluck', C.pink, [[4, 12]], true],
+  ['4 Vocal', C.pink, [[0, 16]], false], ['5 Vocal FX', C.pink, [[2, 5], [10, 6]], false], ['6 Reese', C.salmon, [[0, 16]], true],
+  ['7 808', C.pink, [[0, 15]], true], ['8 Kick', C.pink, [[0, 16]], true], ['9 Clap', C.khaki, [[0, 15]], true],
+  ['10 Hi-hat', C.pink, [[0, 16]], true], ['11 Perc', C.pink, [[4, 4], [12, 4]], true], ['12 Open hat', C.pink, [[0, 16]], true],
+];
+const VOLS = ['-13.1', '-9.5', '-12.8', '-6.5', '-14.9', '-12.9', '-3.7', '-22.1', '-1.6', '-3.9', '-11.2', '-15.6'];
+// el contenido de cada clip, en un lienzo de 100 × 20 que se estira (notas cortas o forma de onda)
+const clipPath = (len: number, midi: boolean) => {
+  let d = '';
+  if (midi) {
+    const n = Math.round(len * 4);
+    for (let i = 0; i < n; i++) {
+      if (rnd() < 0.3) continue;
+      const x = (i / n) * 100, y = 4 + Math.floor(rnd() * 5) * 3;
+      d += `M${x.toFixed(1)} ${y}h${(100 / n * 0.7).toFixed(1)}`;
+    }
+  } else {
+    const n = Math.round(len * 9);
+    for (let i = 0; i < n; i++) {
+      const x = ((i + 0.5) / n) * 100, a = 1 + rnd() * 8;
+      d += `M${x.toFixed(1)} ${(10 - a).toFixed(1)}V${(10 + a).toFixed(1)}`;
+    }
+  }
+  return d;
+};
+const ARRANGE = TRACKS.map(([name, color, clips, midi], i) => ({ name, color, midi, vol: VOLS[i], clips: clips.map(([at, len]) => ({ at, len, d: clipPath(len, midi) })) }));
+const FILES = ['Snare Tight.wav', 'Snare Tape.wav', 'Snare Rim.wav', 'Kick Punch.wav', 'Kick Sub.wav', '808 Long.wav', 'Clap Wide.wav', 'Hat Closed.wav', 'Hat Open.wav', 'Perc Wood.wav', 'Vox Chop.wav', 'Riser 8 bar.wav', 'Impact Low.wav', 'Fx Sweep.wav'];
+const TAGS = ['#ff4b5c', '#ff9f43', '#ffd43b', '#4d9de0', '#b07cf0'];
+// forma de onda del sampler y curva del ecualizador (dispositivos de abajo)
+const sampler = (() => { let d = 'M0 30'; for (let i = 0; i <= 80; i++) { const x = (i / 80) * 200, a = 26 * Math.exp(-i / 22) * (0.55 + rnd() * 0.45); d += `L${x.toFixed(1)} ${(30 - a).toFixed(1)}`; } for (let i = 80; i >= 0; i--) { const x = (i / 80) * 200, a = 26 * Math.exp(-i / 22) * (0.55 + rnd() * 0.45); d += `L${x.toFixed(1)} ${(30 + a).toFixed(1)}`; } return d + 'Z'; })();
+
+// --- vista de patrones: canales del rack con sus 16 pasos y playlist
+const CHANNELS: [string, string][] = [['Kick', '1000100010001000'], ['Clap', '0000100000001000'], ['Hat', '1010101011101010'], ['Snare', '0000000100000010'], ['808', '1000001000100000'], ['Perc', '0010000100100100'], ['Lead', '1000000010000000'], ['Pad', '1000000000000000']];
+const LANES: [string, [number, number][]][] = [
+  [C.green, [[0, 4], [4, 4], [8, 4], [12, 4]]], [C.orange, [[0, 8], [8, 8]]], [C.purple, [[4, 4], [12, 4]]],
+  [C.blue, [[0, 16]]], [C.salmon, [[2, 2], [6, 2], [10, 2], [14, 2]]], [C.khaki, [[8, 8]]],
+];
+const MIX = [C.orange, C.green, C.blue, C.purple, C.pink, C.khaki, C.salmon, C.green, C.blue, C.orange, C.purple, C.pink];
+---
+{kind === 'arrange' ? (
+  <div class:list={['daw daw-arrange', cls]} aria-hidden="true">
+    <div class="daw-move">
+      <div class="lv-menu">{mk.menu.map((m) => <span>{m}</span>)}</div>
+      <div class="lv-ctrl">
+        <span class="lv-box">140.00</span><span class="lv-box">4 / 4</span>
+        <span class="lv-transport"><Icon name="play" /><Icon name="stop" /><i class="lv-rec"></i></span>
+        <span class="lv-box lv-pos">21 . 1 . 1</span>
+        <span class="lv-key">A#m</span>
+        <span class="lv-cpu"><i></i></span>
+      </div>
+      <div class="lv-main">
+        <aside class="lv-browser">
+          <div class="lv-search"><Icon name="search" /><span>snare</span></div>
+          <div class="lv-cols">
+            <ul class="lv-cats">
+              <li class="lv-h">{mk.collections}</li>
+              {mk.colorTags.map((t, i) => <li><i style={`--c:${TAGS[i]}`}></i>{t}</li>)}
+              <li class="lv-h">{mk.categories}</li>
+              {mk.categoryList.map((t, i) => <li class:list={{ 'is-on': i === 0 }}><b></b>{t}</li>)}
+            </ul>
+            <ul class="lv-files">{FILES.map((f) => <li><i></i>{f}</li>)}</ul>
+          </div>
+        </aside>
+        <div class="lv-arr">
+          <div class="lv-ruler">{Array.from({ length: BARS }, (_, i) => <span style={`left:${(i / BARS) * 100}%`}>{i + 21}</span>)}</div>
+          <div class="lv-tracks">
+            {ARRANGE.map((t) => (
+              <div class="lv-track" style={`--c:${t.color}`}>
+                {t.clips.map((c) => (
+                  <span class="lv-clip" style={`left:${(c.at / BARS) * 100}%;width:${(c.len / BARS) * 100}%`}>
+                    <svg viewBox="0 0 100 20" preserveAspectRatio="none"><path d={c.d} class:list={{ 'is-midi': t.midi }} /></svg>
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+          <i class="lv-head"></i>
+        </div>
+        <div class="lv-heads">
+          {ARRANGE.map((t) => (
+            <div class="lv-th"><span class="lv-name" style={`--c:${t.color}`}>{t.name}</span><span class="lv-vol">{t.vol}</span><span class="lv-sm">S</span></div>
+          ))}
+        </div>
+      </div>
+    </div>
+    <div class="daw-fixed lv-devices">
+      <div class="lv-dev"><b>Sampler</b><svg viewBox="0 0 200 60" preserveAspectRatio="none"><path d={sampler} /></svg></div>
+      <div class="lv-dev lv-eq"><b>EQ</b><svg viewBox="0 0 200 60" preserveAspectRatio="none"><path d="M0 34 C30 34 40 22 60 22 S90 40 110 40 S150 18 170 26 S195 34 200 34" /><circle cx="60" cy="22" r="3" /><circle cx="110" cy="40" r="3" /><circle cx="170" cy="26" r="3" /></svg></div>
+      <div class="lv-dev lv-util"><b>Utility</b><span><i></i><i></i></span></div>
+    </div>
+  </div>
+) : (
+  <div class:list={['daw daw-pattern', cls]} aria-hidden="true">
+    <div class="daw-move">
+      <div class="fl-top">
+        <span class="fl-dots"><i></i><i></i><i></i></span>
+        <span class="fl-box">Pattern 1</span><span class="fl-box fl-bpm">140.000</span><span class="fl-time">1:12:13</span>
+        <span class="fl-wave"></span>
+      </div>
+      <div class="fl-main">
+        <div class="fl-rack">
+          {CHANNELS.map(([name, steps]) => (
+            <div class="fl-ch">
+              <i class="fl-led"></i><span class="fl-name">{name}</span>
+              <span class="fl-steps">{steps.split('').map((s, i) => <i class:list={{ 'is-on': s === '1', 'is-alt': Math.floor(i / 4) % 2 === 1 }}></i>)}</span>
+            </div>
+          ))}
+        </div>
+        <div class="fl-play">
+          <div class="fl-ruler">{Array.from({ length: 8 }, (_, i) => <span style={`left:${(i / 8) * 100}%`}>{i * 2 + 1}</span>)}</div>
+          {LANES.map(([color, blocks]) => (
+            <div class="fl-lane">{blocks.map(([at, len]) => <span style={`left:${(at / 16) * 100}%;width:${(len / 16) * 100}%;--c:${color}`}></span>)}</div>
+          ))}
+          <i class="fl-head"></i>
+        </div>
+      </div>
+    </div>
+    <div class="daw-fixed fl-mixer">{MIX.map((c, i) => <span style={`--c:${c}`}><i style={`top:${20 + ((i * 37) % 45)}%`}></i></span>)}</div>
+  </div>
+)}
