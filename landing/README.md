@@ -11,7 +11,13 @@ Reescritura ligera de byhyro.com. Stack: Astro · Supabase · Resend · Cloudfla
 - Único JS del cliente: `src/scripts/landing.ts` (~10 KB): menú, tema, idioma, modos del inicio, recorrido,
   galería, ticket de compra, reseñas, newsletter y búsqueda. El recorrido vive en `src/scripts/tour.ts`.
 - Gráficas (`Gallery.astro`): las 40 fotos en tres filas que pasan solas (una por tipo), con CSS: cada fila va
-  dos veces y se corre la mitad. La búsqueda lleva a una gráfica con `gallery:go`.
+  dos veces y se corre la mitad. También se mueven a mano (arrastrar con inercia o trackpad): `gallery()` en
+  landing.ts corre el tiempo de esa animación. La búsqueda lleva a una gráfica con `gallery:go`.
+- Rendimiento: las secciones de abajo llevan `content-visibility: auto` (lo enciende `lazyPaint` con
+  `html.is-cv` cuando ya cargó; fuera de la pantalla no se pintan ni animan). El reproductor `.hvl` pide cuadros
+  al ritmo de los loops (30 fps), no en cada refresco, y no rehace un lienzo en cada cuadro de una transición de
+  tamaño. Nada de `backdrop-filter`; lo que se anima en bucle, con `transform`/`opacity` (en la tarjeta gráfica:
+  las teclas del MIDI son svg sueltos por eso).
 - «Así funciona» (`Tour.astro`) es un plano del programa, sin videos ni capturas, siempre en oscuro:
   `TourDesk.astro` (un estudio visto desde la silla: monitor y laptop tipo Mac con DAW, la mesa por detrás y un
   teclado MIDI que llega a las orillas) y `TourPanel.astro` (el panel de ajustes sobre el DAW) son HTML a

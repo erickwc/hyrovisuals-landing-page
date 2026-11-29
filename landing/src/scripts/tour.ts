@@ -21,7 +21,9 @@ const pick = <T,>(list: T[], not?: T) => { const rest = list.filter((x) => x !==
 /** Se cambió de paso: la demostración en curso se detiene en su siguiente espera. */
 class Stop extends Error {}
 
-type Zone = { x: number; y: number; w: number; h: number; px: number; py: number };
+// fx: qué parte de la zona queda al centro si no cabe entera (0 = su borde izquierdo, 0,5 = el medio);
+// crop: en el celular, cuánto más ancha que el recuadro puede quedar la zona (más = más cerca)
+type Zone = { x: number; y: number; w: number; h: number; px: number; py: number; fx: number; crop: number };
 type Cam = { tx: number; ty: number; s: number };
 /** Una gráfica de la franja del panel: style = grabación con temáticas (public/tour/live). */
 type Tile = { id: string; ar: number; style?: boolean } | null;
@@ -45,7 +47,10 @@ export function tour() {
   for (const z of $$('.pl-zone', stage)) {
     const n = (v: string) => parseFloat(v) || 0;
     const [px = 0, py = 0] = (z.dataset.pin ?? '').split(',').map(Number);
-    zones[z.dataset.zone!] = { x: n(z.style.left), y: n(z.style.top), w: n(z.style.width), h: n(z.style.height), px, py };
+    zones[z.dataset.zone!] = {
+      x: n(z.style.left), y: n(z.style.top), w: n(z.style.width), h: n(z.style.height), px, py,
+      fx: z.dataset.fx ? +z.dataset.fx : 0.5, crop: z.dataset.crop ? +z.dataset.crop : 1.45,
+    };
   }
   const cams: Record<string, Cam> = {};
   const cpos = { x: 800, y: 450 }; // dónde está el cursor, en px del dibujo
@@ -61,13 +66,17 @@ export function tour() {
     if (!W || !H) return;
     const small = W < 700, pad = small ? 10 : 26;
     const fit = Math.min((W - 2 * pad) / DW, (H - 2 * pad) / DH);
+    // el teclado del estudio baja lo que el recuadro tiene de alto de más (en el teléfono es 4:3): así las teclas
+    // se ven del mismo largo que en la laptop y no se estiran hasta el borde
+    D.style.setProperty('--midi-y', `${Math.max(0, (H - DH * fit) / 2 / fit - 36).toFixed(1)}px`);
     let s = fit, tx = (W - DW * fit) / 2, ty = (H - DH * fit) / 2;
     const z = zones[zone];
     if (z && (z.w < DW || z.h < DH)) {
       // en el celular la zona puede quedar algo más ancha que el recuadro: se lee mejor
-      const crop = small ? 1.45 : 1;
+      const crop = small ? z.crop : 1;
       s = Math.max(fit, Math.min(fit * (small ? 4.4 : 2.4), (crop * 0.92 * W) / z.w, (0.92 * H) / z.h));
-      tx = W / 2 - (z.x + z.w / 2) * s;
+      // si la zona no cabe a lo ancho, queda al centro la parte que dice fx (si cabe, la zona centrada)
+      tx = W / 2 - (z.x + z.w * (z.w * s > W ? z.fx : 0.5)) * s;
       ty = H / 2 - (z.y + z.h / 2) * s;
       // sin dejar ver fuera del dibujo (si en ese sentido ya cabe entero, centrado)
       tx = DW * s <= W ? (W - DW * s) / 2 : Math.min(0, Math.max(W - DW * s, tx));

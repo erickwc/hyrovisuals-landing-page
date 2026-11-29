@@ -72,9 +72,9 @@ const px = (x: number, y: number) => VP.x + (x - VP.x) * k(y);
 /** Un rectángulo sobre la mesa (x medidos en el borde de adelante) visto en perspectiva. */
 const quad = (x1: number, x2: number, y1: number, y2: number) =>
   [[px(x1, y1), y1], [px(x2, y1), y1], [px(x2, y2), y2], [px(x1, y2), y2]].map(([x, y]) => `${f(x)},${f(y)}`).join(' ');
-const TOP = 742, BED = 794;                           // borde de atrás del teclado y comienzo de las teclas
-// el frente sigue más abajo del dibujo: en el celular (recuadro 4:3) también llega al borde de abajo
-const END = 1170;
+// borde de atrás del teclado y comienzo de las teclas; las teclas siguen más abajo del dibujo hasta el borde del
+// recuadro (en el teléfono, donde el recuadro es 4:3, todo el teclado baja: --midi-y, ver camera() en tour.ts)
+const TOP = 742, BED = 794, END = 1170;
 const KX = -480, KW = 58, KN = 45;                    // 45 blancas desde x -480 (la primera es un do)
 const WHITE = Array.from({ length: KN }, (_, i) => quad(KX + KW * i, KX + KW * (i + 1), BED, END));
 // negras después de do, re, fa, sol y la
@@ -88,6 +88,16 @@ const PLAY: [string, number, number][] = [
   ['w24', 0, 1], ['b24', 1, 1], ['w26', 2, 1], ['w27', 3, 1], ['w26', 4, 2], ['b22', 6, 1], ['w24', 7, 1],
 ];
 const pressPoints = (key: string) => (key[0] === 'w' ? WHITE[+key.slice(1)] : black(+key.slice(1)));
+// cada tecla que se presiona es su propio svg (solo su caja): así el brillo se anima con opacity en la tarjeta
+// gráfica, sin volver a pintar el teclado en cada cuadro
+const PRESS = PLAY.map(([key, at, len]) => {
+  const pts = pressPoints(key).split(' ').map((q) => q.split(',').map(Number));
+  const xs = pts.map(([x]) => x), ys = pts.map(([, y]) => y);
+  const x = Math.floor(Math.min(...xs)), y = Math.floor(Math.min(...ys));
+  const w = Math.ceil(Math.max(...xs)) - x, h = Math.ceil(Math.max(...ys)) - y;
+  return { black: key[0] === 'b', pts: pressPoints(key), box: `${x} ${y} ${w} ${h}`,
+    style: `left:${x}px;top:${y}px;width:${w}px;height:${h}px;--d:${(at * BEAT).toFixed(3)}s;animation-name:dk-k${len}` };
+});
 // panel de arriba del teclado: pads, pantalla y perillas
 const PADS = [0, 1].flatMap((r) => [0, 1, 2, 3].map((c) => quad(60 + c * 110, 150 + c * 110, 750 + r * 18, 764 + r * 18)));
 const SCREEN = quad(560, 1000, 750, 782);
@@ -194,28 +204,33 @@ const screenWave = (() => {
     </div>
   </div>
 
-  <!-- el teclado MIDI, desde la silla: algunas teclas se presionan al ritmo de la sesión (140 BPM) -->
-  <svg class="dk-midi" viewBox="0 0 1600 900" preserveAspectRatio="none">
-    <polygon class="dk-m-body" points={quad(-760, 2360, TOP, END)} />
-    <polygon class="dk-m-bed" points={quad(-720, 2320, BED - 4, END)} />
-    {PADS.map((p) => <polygon class="dk-m-ctl" points={p} />)}
-    <polygon class="dk-m-ctl" points={SCREEN} />
-    <path class="dk-m-wave" d={screenWave} />
-    {KNOB.map((o) => <ellipse class="dk-m-ctl" cx={f(o.cx)} cy={KNOB_Y} rx={f(o.rx)} ry={f(o.ry)} />)}
-    {WHITE.map((p) => <polygon class="dk-m-white" points={p} />)}
-    {PLAY.filter(([key]) => key[0] === 'w').map(([key, at, len]) => <polygon class="dk-press" points={pressPoints(key)} style={`--d:${(at * BEAT).toFixed(3)}s;animation-name:dk-k${len}`} />)}
-    {BLACK.map((i) => <polygon class="dk-m-black" points={black(i)} />)}
-    {PLAY.filter(([key]) => key[0] === 'b').map(([key, at, len]) => <polygon class="dk-press dk-press-b" points={pressPoints(key)} style={`--d:${(at * BEAT).toFixed(3)}s;animation-name:dk-k${len}`} />)}
-  </svg>
+  <!-- el teclado MIDI, desde la silla: algunas teclas se presionan al ritmo de la sesión (140 BPM). Capas: el
+       teclado (quieto), el brillo de las blancas, las negras (quietas) y el brillo de las negras -->
+  <div class="dk-midi">
+    <svg class="dk-m-layer" viewBox="0 0 1600 900" preserveAspectRatio="none">
+      <polygon class="dk-m-body" points={quad(-760, 2360, TOP, END)} />
+      <polygon class="dk-m-bed" points={quad(-720, 2320, BED - 4, END)} />
+      {PADS.map((p) => <polygon class="dk-m-ctl" points={p} />)}
+      <polygon class="dk-m-ctl" points={SCREEN} />
+      <path class="dk-m-wave" d={screenWave} />
+      {KNOB.map((o) => <ellipse class="dk-m-ctl" cx={f(o.cx)} cy={KNOB_Y} rx={f(o.rx)} ry={f(o.ry)} />)}
+      {WHITE.map((p) => <polygon class="dk-m-white" points={p} />)}
+    </svg>
+    {PRESS.filter((k) => !k.black).map((k) => <svg class="dk-press" viewBox={k.box} style={k.style}><polygon points={k.pts} /></svg>)}
+    <svg class="dk-m-layer" viewBox="0 0 1600 900" preserveAspectRatio="none">
+      {BLACK.map((i) => <polygon class="dk-m-black" points={black(i)} />)}
+    </svg>
+    {PRESS.filter((k) => k.black).map((k) => <svg class="dk-press dk-press-b" viewBox={k.box} style={k.style}><polygon points={k.pts} /></svg>)}
+  </div>
 
   <div class="dk-dim"><span>{mk.range}</span></div>
 
   <!-- zonas de los pasos (x, y, ancho, alto en px del dibujo) y dónde va su número -->
-  <i class="pl-zone" data-zone="strip" data-pin="12,75" style="left:4px;top:14px;width:760px;height:236px"></i>
+  <i class="pl-zone" data-zone="strip" data-pin="12,75" data-fx="0.3" style="left:4px;top:14px;width:760px;height:236px"></i>
   <i class="pl-zone" data-zone="toolbar" data-pin="1074,52" style="left:600px;top:20px;width:480px;height:150px"></i>
   <i class="pl-zone" data-zone="fit" data-pin="1074,132" style="left:44px;top:12px;width:1020px;height:620px"></i>
   <i class="pl-zone" data-zone="drag" data-pin="560,152" style="left:250px;top:24px;width:680px;height:420px"></i>
-  <i class="pl-zone" data-zone="screens" data-pin="1120,268" style="left:30px;top:12px;width:1560px;height:690px"></i>
+  <i class="pl-zone" data-zone="screens" data-pin="1120,268" data-fx="0.64" style="left:30px;top:12px;width:1560px;height:690px"></i>
   <i class="pl-zone" data-zone="individual" data-pin="1323,268" style="left:1060px;top:262px;width:530px;height:430px"></i>
   <i class="pl-zone" data-zone="grid" data-pin="1526,268" style="left:1060px;top:262px;width:530px;height:430px"></i>
 </div>

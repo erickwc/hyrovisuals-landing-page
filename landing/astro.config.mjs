@@ -12,6 +12,25 @@ if (existsSync(appEnv)) {
   }
 }
 
+// En `npm run dev:landing` las rutas de la app (login, checkout, cuenta…) no existen aquí: se mandan al servidor de
+// la app (`npm run dev`, puerto 5173). Mantener igual que APP_ROUTES en ../vite.config.ts. En byhyro.com las
+// atiende public/_redirects.
+const APP_ROUTES = ['/login', '/register', '/recuperar-contrasena', '/checkout', '/cuenta', '/admin', '/legal', '/baja'];
+const APP_DEV = process.env.HYRO_APP_DEV || 'http://localhost:5173';
+const appRoutesInDev = {
+  name: 'hyro-app-routes-dev',
+  enforce: 'pre', // antes que el enrutador de Astro, que respondería 404
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const path = (req.url ?? '/').split(/[?#]/)[0];
+      if (req.method !== 'GET' || !APP_ROUTES.some((r) => path === r || path.startsWith(`${r}/`))) return next();
+      res.statusCode = 302;
+      res.setHeader('Location', APP_DEV + req.url);
+      res.end();
+    });
+  },
+};
+
 // Landing estática: HTML/CSS casi sin JS. Cuando lleguen login y dashboard se agrega el adaptador de Cloudflare
 // y esas páginas se sirven en el servidor (prerender = false); la landing seguirá siendo estática.
 export default defineConfig({
@@ -23,4 +42,5 @@ export default defineConfig({
   },
   build: { inlineStylesheets: 'auto' },
   devToolbar: { enabled: false },
+  vite: { plugins: [appRoutesInDev] },
 });

@@ -134,9 +134,11 @@ main { overflow-x: clip; }
 .nav-inner { position: relative; display: flex; align-items: center; gap: 24px; height: var(--nav-h); }
 .nav-inner::before { content: ''; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; border-bottom: 1px solid var(--line-2); }
 .nav.is-scrolled .nav-inner::before, .nav.is-open .nav-inner::before {
-  background: color-mix(in srgb, var(--bg) 84%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+  /* opaca y sin desenfoque: un backdrop-filter se recalcula en cada cuadro con las gráficas pasando debajo */
+  background: var(--bg);
 }
+/* la cinta de arriba queda escondida al bajar: se detiene */
+.nav.is-scrolled:not(.is-open) .ticker-track { animation-play-state: paused; }
 .brand { display: flex; align-items: center; height: 40px; flex: none; font: 700 20px/1 var(--f-display); text-transform: uppercase; letter-spacing: .01em; }
 .nav-links { display: flex; align-items: center; gap: 2px; margin-inline: auto; }
 .nav-links a {
@@ -639,15 +641,18 @@ main { overflow-x: clip; }
 .dk-lb-key { fill: color-mix(in srgb, var(--ink) 6%, #0b0b0b); stroke: var(--pl-line); stroke-width: .6; stroke-linejoin: round; }
 .dk-lb-hinge { fill: #050505; stroke: var(--pl-line); stroke-width: 1; }
 /* el teclado MIDI en primera persona: más chico que las pantallas, de orilla a orilla, y se toca solo */
-.dk-midi { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; overflow: visible; pointer-events: none; transition: opacity .45s; }
+.dk-midi { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; pointer-events: none; transition: opacity .45s; transform: translateY(var(--midi-y, 0px)); }
+.dk-m-layer { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; overflow: visible; }
 .plano.is-focus .dk-midi { opacity: .45; }
 .dk-m-body { fill: #0b0b0b; stroke: var(--pl-line); stroke-width: 1; }
 .dk-m-bed, .dk-m-ctl { fill: none; stroke: var(--pl-line); stroke-width: 1; }
 .dk-m-wave { fill: none; stroke: var(--red); stroke-width: 1.5; opacity: .8; }
 .dk-m-white { fill: rgba(243, 241, 236, .035); stroke: var(--pl-line); stroke-width: 1.2; }
 .dk-m-black { fill: #050505; stroke: var(--pl-line); stroke-width: 1; }
-.dk-press { fill: var(--red); fill-opacity: .32; opacity: 0; animation: 3.429s linear var(--d) infinite; }
-.dk-press-b { fill-opacity: .85; }
+/* cada tecla presionada es su propio svg: su opacity se anima en la tarjeta gráfica (sin repintar el teclado) */
+.dk-press { position: absolute; overflow: visible; opacity: 0; animation: 3.429s linear var(--d) infinite; }
+.dk-press polygon { fill: var(--red); fill-opacity: .32; }
+.dk-press-b polygon { fill-opacity: .85; }
 @keyframes dk-k1 { 0%, 11% { opacity: 1; } 12.5%, 100% { opacity: 0; } }
 @keyframes dk-k2 { 0%, 23.5% { opacity: 1; } 25%, 100% { opacity: 0; } }
 @keyframes dk-k4 { 0%, 48.5% { opacity: 1; } 50%, 100% { opacity: 0; } }
@@ -732,19 +737,27 @@ main { overflow-x: clip; }
    recuadro tiene un margen a la derecha (no gap) para que la mitad sea exacta. Mismo paso para todas: la
    duración sale de cuántas tiene (--n). Al pasar el cursor, la fila se detiene. */
 .gal-sec > .wrap { padding-bottom: 0; }
+
+/* ---------- Rendimiento: lo que no está en pantalla no se pinta ni se anima ----------
+   Con content-visibility: auto el navegador se salta las secciones fuera de la pantalla (no las pinta, no
+   corren sus animaciones ni se recalculan sus capas en cada cuadro). Lo enciende landing.ts (html.is-cv) cuando
+   la página ya cargó: contain-intrinsic-size: auto recuerda el alto real de cada sección, así la barra de
+   desplazamiento y los saltos del menú no se mueven. */
+:is(#graficas, #accion, #resenas, #preguntas, #comprar, .ribbons) { contain-intrinsic-size: auto 1000px; }
+.is-cv :is(#graficas, #accion, #resenas, #preguntas, #comprar, .ribbons) { content-visibility: auto; }
 .gl { display: grid; gap: 10px; padding-bottom: clamp(64px, 8vw, 116px); }
-.gl-row { overflow: hidden; }
+.gl-row { overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.gl-row.is-drag { cursor: grabbing; }
 .gl-track {
   --h: clamp(104px, 11.5vw, 172px);
   position: relative; list-style: none; margin: 0; padding: 0; display: flex; width: max-content;
   animation: gl-run calc(var(--n) * 4.6s) linear infinite;
 }
 .gl-rev .gl-track { animation-direction: reverse; }
-.gl-row:hover .gl-track { animation-play-state: paused; }
 @keyframes gl-run { to { transform: translateX(-50%); } }
 .gl-tile { position: relative; flex: none; width: calc(var(--h) * 1.6); height: var(--h); margin: 0 10px 0 0; overflow: hidden; border-radius: 12px; background: #111; }
 [data-theme="light"] .gl-tile { background: #f8f7f4; }
-.gl-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gl-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
 .gl-tile.is-flash { outline: 2px solid var(--red); outline-offset: -2px; }
 .gl-name {
   position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 999px; background: rgba(0, 0, 0, .72);
@@ -758,7 +771,7 @@ main { overflow-x: clip; }
 .gl-kind span { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; line-height: 1.3; }
 @media (prefers-reduced-motion: reduce) {
   .gl-track { animation: none; }
-  .gl-row { overflow-x: auto; scrollbar-width: none; }
+  .gl-row { overflow-x: auto; scrollbar-width: none; touch-action: auto; cursor: auto; }
   .gl-row::-webkit-scrollbar { display: none; }
   .gl-tile[aria-hidden] { display: none; }
 }
@@ -813,15 +826,17 @@ main { overflow-x: clip; }
 .faq-spec { display: grid; gap: 4px; margin: 0; padding: 0 8px 12px 0; list-style: none; font-size: 14.5px; color: var(--ink-2); }
 .faq-spec b, .faq-a p b { font-weight: 600; color: var(--ink); }
 
-/* ---------- Cintas cruzadas (quietas) ---------- */
+/* ---------- Cintas cruzadas (en bucle, una hacia cada lado) ---------- */
 .ribbons { position: relative; z-index: 1; height: clamp(120px, 11vw, 170px); overflow: hidden; }
 .ribbon { position: absolute; left: -4%; right: -4%; top: 50%; height: clamp(40px, 3.2vw, 48px); display: flex; align-items: center; overflow: hidden; }
 .r-dark { z-index: 2; background: #0b0b0b; color: #f3f1ec; border-block: 1px solid rgba(243, 241, 236, .14); transform: translateY(-50%) rotate(1.8deg); }
 .r-red { z-index: 1; background: var(--red); color: var(--on-red); transform: translateY(-50%) rotate(-2.4deg); }
-.ribbon-track { display: flex; width: max-content; }
-.r-red .ribbon-track { transform: translateX(-12%); }
-.ribbon-track span { display: inline-flex; align-items: center; gap: 16px; padding-right: clamp(36px, 4vw, 64px); font-size: clamp(13px, 1.05vw, 17px); font-weight: 700; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; }
-.sq { width: .42em; height: .42em; background: currentColor; flex: none; }
+.ribbon-track { display: flex; width: max-content; animation: ribbon-run 60s linear infinite; will-change: transform; }
+.r-red .ribbon-track { animation-direction: reverse; animation-duration: 70s; }
+.ribbon-track span { display: inline-flex; align-items: center; gap: clamp(36px, 4vw, 64px); padding-right: clamp(36px, 4vw, 64px); font-size: clamp(13px, 1.05vw, 17px); font-weight: 700; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; }
+.ribbon-track .dot { width: .4em; height: .4em; border-radius: 50%; background: currentColor; flex: none; }
+@keyframes ribbon-run { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .ribbon-track { animation: none; } }
 
 /* ---------- Compra ---------- */
 .buy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 470px); gap: clamp(36px, 6vw, 100px); align-items: center; }
@@ -922,8 +937,13 @@ main { overflow-x: clip; }
 .footer > .wrap { position: relative; z-index: 1; }
 .foot-mascot { position: absolute; top: 0; left: clamp(0px, 1.5vw, 20px); z-index: 2; width: clamp(88px, 9vw, 136px); height: auto; transform: translateY(-58%); pointer-events: none; }
 .footer ::selection { background: var(--on-red); color: var(--red); }
-.footer .btn-primary { background: var(--ink); color: var(--red); }
-.footer .btn-primary:hover { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+/* «Obtener Hyro Visuals»: píldora negra (en los dos temas) con la flecha en su círculo; al pasar, el círculo se
+   vuelve rojo */
+.foot-btn { height: 64px; padding: 0 8px 0 30px; gap: 18px; background: #0a0a0a; color: #f3f1ec; font-size: 14px; letter-spacing: .08em; box-shadow: 0 18px 40px -20px rgba(0, 0, 0, .7); }
+.foot-btn:hover { background: #171717; }
+.foot-btn-i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #f3f1ec; color: #0a0a0a; transition: background-color .2s, color .2s; }
+.foot-btn .foot-btn-i .i { width: 20px; height: 20px; margin: 0; }
+.foot-btn:hover .foot-btn-i { background: var(--red); color: #0a0a0a; }
 .footer :focus-visible { outline-color: var(--ink); }
 .foot-cta { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; padding: clamp(56px, 7vw, 96px) clamp(0px, 1.5vw, 20px) clamp(28px, 3.5vw, 44px); }
 .foot-grid { display: grid; grid-template-columns: .7fr .7fr 1.7fr; gap: 28px; padding: 16px clamp(0px, 1.5vw, 20px) 28px; font-size: 14.5px; }
@@ -931,21 +951,25 @@ main { overflow-x: clip; }
 .footer h4 { font-size: 11px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 10px; }
 .foot-col a { display: inline-flex; align-items: center; gap: 8px; padding: 2px 0; font-size: 15px; color: var(--ink-2); transition: color .2s; }
 .foot-col a:hover { color: var(--ink); }
-.news p { color: var(--ink-2); font-size: 15px; margin-bottom: 12px; }
-.news-field { display: flex; align-items: center; gap: 10px; padding: 6px 0 10px; border-bottom: 1px solid var(--line-3); }
-.news-field:focus-within { border-color: var(--ink); }
-.news-field > .i { color: var(--ink-3); }
-.news-field input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-size: 15px; }
+.news p { color: var(--ink-2); font-size: 15px; margin-bottom: 16px; }
+/* el correo: una píldora con el botón adentro, sin línea debajo */
+.news-field { display: flex; align-items: center; gap: 10px; height: 58px; padding: 0 7px 0 20px; border-radius: 999px; background: color-mix(in srgb, var(--on-red) 12%, transparent); transition: box-shadow .2s; }
+.news-field:focus-within { box-shadow: 0 0 0 2px var(--ink); }
+.news-field > .i { color: var(--ink-2); }
+.news-field input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 15px; color: var(--ink); }
+.news-btn { height: 44px; padding: 0 22px; font-size: 12px; background: #0a0a0a; color: #f3f1ec; }
+.news-btn:hover { background: #171717; }
+.news-btn:disabled { opacity: .6; cursor: progress; }
 .news-field input::placeholder { color: var(--ink-3); }
-.news-consent { position: relative; display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; color: var(--ink-2); font-size: 13px; line-height: 1.45; cursor: pointer; }
-.news-consent input { position: absolute; width: 16px; height: 16px; margin: 0; opacity: 0; }
-.news-box { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-top: 1px; border: 1.5px solid var(--ink-2); border-radius: 4px; color: var(--red); }
+.news-consent { position: relative; display: flex; align-items: flex-start; gap: 10px; margin-top: 16px; padding-left: 6px; color: var(--ink-2); font-size: 13px; line-height: 1.45; cursor: pointer; }
+.news-consent input { position: absolute; width: 18px; height: 18px; margin: 0; opacity: 0; }
+.news-box { flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin-top: -1px; border: 1.5px solid var(--ink-2); border-radius: 6px; color: var(--red); transition: background-color .2s, border-color .2s; }
 .news-box .i { width: 12px; height: 12px; visibility: hidden; }
 .news-consent input:checked + .news-box { background: var(--ink); border-color: var(--ink); }
 .news-consent input:checked + .news-box .i { visibility: visible; }
 .news-consent input:focus-visible + .news-box { outline: 2px solid var(--ink); outline-offset: 2px; }
 .news-consent a { color: var(--ink); font-weight: 700; }
-.news-msg { min-height: 20px; margin-top: 10px; font-size: 12px; letter-spacing: .04em; color: var(--ink-2); }
+.news-msg { min-height: 20px; margin-top: 10px; padding-left: 6px; font-size: 12.5px; letter-spacing: .02em; color: var(--ink-2); }
 .news-msg.err { color: var(--ink); font-weight: 700; }
 .foot-bottom { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 18px clamp(0px, 2vw, 28px) 22px; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
 .to-top { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
@@ -955,7 +979,7 @@ main { overflow-x: clip; }
 /* ---------- Búsqueda (modal) ---------- */
 html.is-search { overflow: hidden; }
 .search { position: fixed; inset: 0; z-index: 120; display: flex; justify-content: center; align-items: flex-start; padding: 14vh 16px 16px; }
-.search-backdrop { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 62%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.search-backdrop { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 86%, transparent); }
 .search-panel {
   position: relative; width: min(640px, 100%); max-height: 72vh; display: flex; flex-direction: column; overflow: hidden;
   border: 1px solid var(--line-2); border-radius: 18px; background: var(--bg-2); box-shadow: 0 40px 90px -30px var(--shadow);
@@ -1035,8 +1059,11 @@ html.is-search { overflow: hidden; }
   .tk-pay { flex-direction: row; justify-content: space-between; align-items: center; }
   .foot-cta { flex-direction: column; align-items: flex-start; }
   .foot-grid { gap: 28px 20px; }
-  .news-field { flex-wrap: wrap; }
-  .news-field .btn { width: 100%; margin-top: 8px; }
+  .news-field { padding-left: 18px; }
+  .news-field > .i { display: none; }
+  .news-btn { padding: 0 16px; }
+  .foot-btn { height: 58px; padding-left: 24px; font-size: 13px; }
+  .foot-btn-i { width: 44px; height: 44px; }
   .foot-bottom { flex-direction: column; align-items: flex-start; }
   .search { padding-top: 10vh; }
   .search-foot { display: none; }

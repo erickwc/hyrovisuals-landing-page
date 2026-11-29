@@ -11,7 +11,7 @@ const f = d.foot;
     <img class="foot-mascot" src="/img/mascot-head.webp" alt={f.mascot} width="180" height="180" loading="lazy" decoding="async" />
     <div class="foot-cta">
       <h2 class="display h2"><span class="line">{f.t1}</span><span class="line">{f.t2}</span></h2>
-      <a class="btn btn-primary btn-lg" href="#comprar">{d.hero.cta}<Icon name="arrowRight" /></a>
+      <a class="btn foot-btn" href="#comprar"><span>{d.hero.cta}</span><span class="foot-btn-i"><Icon name="arrowRight" /></span></a>
     </div>
 
     <div class="foot-grid">
@@ -39,7 +39,7 @@ const f = d.foot;
           <Icon name="mail" />
           <label class="sr" for="newsEmail">{f.email}</label>
           <input id="newsEmail" name="email" type="email" autocomplete="email" placeholder={f.ph} required />
-          <button class="btn btn-primary btn-sm" type="submit">{f.sub}</button>
+          <button class="btn news-btn" type="submit">{f.sub}</button>
         </div>
         <!-- autorización aparte y sin marcar (Ley 1581): sin ella no se envía el correo -->
         <label class="news-consent">

@@ -35,7 +35,8 @@ function syncNode(a: Node, b: Node, miss: { n: number }) {
   const ea = a as Element, eb = b as Element;
   for (const name of TEXT_ATTRS) {
     // «Mi cuenta» lleva al panel del administrador si corresponde (lo decide account())
-    if (name === 'href' && ea.matches('.nav-account, .mm-account')) continue;
+    // y los enlaces que dependen de la sesión (comprar, dejar reseña) los pone su script
+    if (name === 'href' && ea.matches('.nav-account, .mm-account, #buyBtn, #reviewCta')) continue;
     const v = eb.getAttribute(name);
     if (v !== null && ea.getAttribute(name) !== v) ea.setAttribute(name, v);
   }
@@ -161,24 +162,101 @@ function stage() {
    su fila al punto en que ella queda al centro, se detiene un momento y se marca. */
 function gallery() {
   const box = $('#gallery')!;
-  let resume = 0;
+  /* Cada fila pasa sola con una animación CSS (corre la mitad: una copia). También se mueve a mano: arrastrando
+     (mouse o dedo, con un poco de inercia al soltar) o con el desplazamiento horizontal del trackpad. Moverla a
+     mano es correr el tiempo de esa animación, así nunca se acaba ni salta; al soltarla, sigue sola al rato.
+     Se detiene mientras el cursor está encima. Sin movimiento (reduced motion) no hay animación: se desliza. */
+  type Row = { el: HTMLElement; track: HTMLElement; rev: boolean; hover: boolean; drag: boolean; glide: number; hold: number };
+  const rows: Row[] = $$('.gl-row', box).map((el) => ({
+    el, track: $('.gl-track', el)!, rev: el.classList.contains('gl-rev'), hover: false, drag: false, glide: 0, hold: 0,
+  }));
+  const anim = (r: Row) => r.track.getAnimations()[0] as Animation | undefined;
+  const sync = (r: Row) => {
+    const a = anim(r);
+    if (!a) return;
+    const stop = r.hover || r.drag || r.glide > 0 || r.hold > 0;
+    if (stop && a.playState === 'running') a.pause();
+    else if (!stop && a.playState === 'paused') a.play();
+  };
+  // detenida un rato (después de moverla a mano o de llegar desde la búsqueda) y luego sigue sola
+  const holdFor = (r: Row, ms: number) => {
+    clearTimeout(r.hold);
+    r.hold = window.setTimeout(() => { r.hold = 0; sync(r); }, ms);
+    sync(r);
+  };
+  // corre la fila dx px (positivo: el contenido va a la derecha)
+  const nudge = (r: Row, dx: number) => {
+    const a = anim(r);
+    if (!a) return;
+    const D = Number(a.effect?.getTiming().duration) || 1, copy = r.track.scrollWidth / 2 || 1;
+    const t = (Number(a.currentTime) || 0) + (r.rev ? 1 : -1) * (dx / copy) * D;
+    a.currentTime = ((t % D) + D) % D;
+  };
+  for (const r of rows) {
+    let last = 0, lastT = 0, v = 0;
+    r.el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { r.hover = true; sync(r); } });
+    r.el.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { r.hover = false; sync(r); } });
+    r.el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !anim(r)) return;
+      cancelAnimationFrame(r.glide);
+      r.glide = 0; r.drag = true; v = 0;
+      last = e.clientX; lastT = e.timeStamp;
+      r.el.classList.add('is-drag');
+      sync(r);
+      try { r.el.setPointerCapture(e.pointerId); } catch {}
+    });
+    r.el.addEventListener('pointermove', (e) => {
+      if (!r.drag) return;
+      const dx = e.clientX - last, dt = Math.max(1, e.timeStamp - lastT);
+      nudge(r, dx);
+      v = 0.75 * (dx / dt) + 0.25 * v; // px por ms, suavizado
+      last = e.clientX; lastT = e.timeStamp;
+    });
+    const release = () => {
+      if (!r.drag) return;
+      r.drag = false;
+      r.el.classList.remove('is-drag');
+      // inercia: sigue con la velocidad del gesto y se frena sola; después, un momento quieta y sigue sola
+      let prev = performance.now();
+      const step = (now: number) => {
+        const dt = Math.min(48, now - prev);
+        prev = now;
+        nudge(r, v * dt);
+        v *= Math.pow(0.93, dt / 16);
+        if (Math.abs(v) > 0.03) r.glide = requestAnimationFrame(step);
+        else { r.glide = 0; holdFor(r, 1400); }
+      };
+      r.glide = requestAnimationFrame(step);
+      sync(r);
+    };
+    r.el.addEventListener('pointerup', release);
+    r.el.addEventListener('pointercancel', release);
+    // trackpad o rueda hacia los lados (o Shift + rueda); la rueda normal sigue bajando la página
+    r.el.addEventListener('wheel', (e) => {
+      const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+      if (!dx || !anim(r)) return;
+      e.preventDefault();
+      nudge(r, -dx * (e.deltaMode === 1 ? 16 : 1));
+      holdFor(r, 1400);
+    }, { passive: false });
+  }
+
+  // la búsqueda lleva a una gráfica: su fila la deja al centro, quieta un momento, y la marca
   document.addEventListener('gallery:go', (e) => {
     const tile = $<HTMLElement>(`.gl-tile[data-i="${(e as CustomEvent<number>).detail}"]`, box);
     if (!tile) return;
-    const row = tile.closest<HTMLElement>('.gl-row')!, track = $<HTMLElement>('.gl-track', row)!;
-    row.scrollIntoView({ block: 'center' });
-    const anim = track.getAnimations()[0];
-    if (anim) {
-      const copy = track.scrollWidth / 2, D = Number(anim.effect?.getTiming().duration) || 0;
+    const r = rows.find((x) => x.el.contains(tile))!;
+    r.el.scrollIntoView({ block: 'center' });
+    const a = anim(r);
+    if (a) {
+      const copy = r.track.scrollWidth / 2, D = Number(a.effect?.getTiming().duration) || 0;
       // cuánto hay que correr la fila (en una copia) para que la gráfica quede al centro de la pantalla
-      const shift = tile.offsetLeft + tile.offsetWidth / 2 - row.clientWidth / 2;
+      const shift = tile.offsetLeft + tile.offsetWidth / 2 - r.el.clientWidth / 2;
       const p = (((shift / copy) % 1) + 1) % 1;
-      anim.currentTime = (row.classList.contains('gl-rev') ? 1 - p : p) * D;
-      anim.pause();
-      clearTimeout(resume);
-      resume = window.setTimeout(() => anim.play(), 3200);
+      a.currentTime = (r.rev ? 1 - p : p) * D;
+      holdFor(r, 3200);
     } else {
-      row.scrollTo({ left: tile.offsetLeft - (row.clientWidth - tile.offsetWidth) / 2 });
+      r.el.scrollTo({ left: tile.offsetLeft - (r.el.clientWidth - tile.offsetWidth) / 2 });
     }
     tile.classList.add('is-flash');
     setTimeout(() => tile.classList.remove('is-flash'), 1600);
@@ -330,6 +408,9 @@ function buy() {
 
 /* ---------- Reseñas: se refrescan desde Supabase ---------- */
 function reviews() {
+  // «Dejar mi reseña»: con sesión va directo a la biblioteca; sin ella, al login y de vuelta a la biblioteca
+  const cta = $<HTMLAnchorElement>('#reviewCta');
+  if (cta) cta.href = storedSession() ? '/cuenta/biblioteca' : `/login?next=${encodeURIComponent('/cuenta/biblioteca')}`;
   const box = $('#reviews')!;
   const star = $<HTMLTemplateElement>('#starTpl')!.content.firstElementChild!;
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -469,6 +550,16 @@ function keepPlace() {
   addEventListener('load', go, { once: true });
 }
 
+/* ---------- Rendimiento: lo que no está en pantalla no se pinta ----------
+   Enciende content-visibility en las secciones de abajo (ver global.css) cuando la página ya cargó con sus
+   fuentes: para entonces el navegador ya midió cada sección y recuerda su alto real. */
+function lazyPaint() {
+  const loaded = document.readyState === 'complete' ? Promise.resolve() : new Promise((r) => addEventListener('load', r, { once: true }));
+  Promise.all([document.fonts?.ready, loaded]).then(() => {
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('is-cv')));
+  });
+}
+
 safe('nav', nav);
 safe('account', account);
 safe('stage', stage);
@@ -479,3 +570,4 @@ safe('reviews', reviews);
 safe('newsletter', newsletter);
 safe('search', search);
 safe('keepPlace', keepPlace);
+safe('lazyPaint', lazyPaint);

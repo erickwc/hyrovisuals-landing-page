@@ -2,7 +2,8 @@
 /* Copia del reproductor .hvl. El original (y la definición del formato) vive en
    Hyro visual/web-loops/site/hvl-player.js: si cambia allí, vuelve a copiarlo. Los loops se graban con
    node web-loops/scripts/record.mjs --landing (escribe public/loops/).
-   Agregado solo en la web (consérvalo al volver a copiar): data-hvl-scale y data-hvl-tint (ver mountAll). */
+   Agregado solo en la web (consérvalo al volver a copiar): data-hvl-scale, data-hvl-tint y data-hvl-free (ver
+   mountAll), Loop.redraw y que los cuadros se piden al ritmo de los loops, no en cada refresco (schedule/wake). */
 // Hyro Visual Loop (.hvl) player — replays recorded Canvas 2D draw calls on a <canvas>.
 // No dependencies. A .hvl file is gzip of:
 //   "HVL1" | u32 headerLength | header JSON | u32 opsLength | ops bytes | number bytes
@@ -230,23 +231,39 @@ export function mountAll(root = document) {
   const cache = new Map();
   const fetchLoop = url => { if (!cache.has(url)) cache.set(url, load(url)); return cache.get(url); };
   const start = performance.now();
-  let scheduled = 0;
+  let scheduled = 0, timer = 0;
   const frame = () => {
     scheduled = 0;
-    const elapsed = (performance.now() - start) / 1000;
-    let any = false;
+    // 4 ms de adelanto: si el cuadro de la pantalla cae justo antes del cambio del loop, ya dibuja el siguiente
+    // (si no, habría que pedir otro cuadro solo para eso)
+    const elapsed = (performance.now() - start) / 1000 + 0.004;
+    let any = false, next = Infinity;
     for (const p of players) {
       if (!p.loop || !p.visible) continue;
       any = true;
       // web: con data-hvl-free el loop arranca en su primer cuadro y sigue de donde iba al volver a verse, en vez
       // de adelantarse hasta el reloj común (decodificar cientos de cuadros de golpe da un tirón)
       const ticks = Math.floor(elapsed * p.loop.fps);
+      next = Math.min(next, ((ticks + 1) / p.loop.fps - elapsed) * 1000);
       if (p.free && p.offset === null) p.offset = ticks - p.resume;
       const target = reduced.matches ? 0 : ((((p.free ? ticks - p.offset : ticks) % p.loop.n) + p.loop.n) % p.loop.n);
-      if (target === p.drawn && !p.dirty) continue;
-      const c = p.canvas, dpr = Math.min(2, devicePixelRatio || 1) * Math.min(3, Math.max(.2, +c.dataset.hvlScale || 1));
-      const w = Math.max(1, Math.min(2400, Math.round(c.clientWidth * dpr))), h = Math.max(1, Math.min(1600, Math.round(c.clientHeight * dpr)));
-      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      if (target === p.drawn && !p.dirty && !p.resized) continue;
+      // web: con la cámara acercada en una pantalla retina no pasa de 2,5 px por px (lienzos enormes, sin verse mejor)
+      const c = p.canvas, dpr = Math.min(2.5, Math.min(2, devicePixelRatio || 1) * Math.min(3, Math.max(.2, +c.dataset.hvlScale || 1)));
+      const W = Math.max(1, Math.min(2400, Math.round(c.clientWidth * dpr))), H = Math.max(1, Math.min(1600, Math.round(c.clientHeight * dpr)));
+      let w = c.width, h = c.height;
+      if (w !== W || h !== H) {
+        // web: si solo cambió el tamaño (una transición de ancho, por ejemplo), el lienzo no se rehace en cada
+        // cuadro: se estira hasta que el tamaño se queda quieto 150 ms y entonces se rehace una vez
+        const now = performance.now(), key = W + 'x' + H;
+        if (p.sizeKey !== key) { p.sizeKey = key; p.sizeAt = now; }
+        if (p.drawn < 0 || p.dirty || now - p.sizeAt >= 150) { c.width = w = W; c.height = h = H; }
+        else {
+          next = Math.min(next, 152 - (now - p.sizeAt));
+          if (target === p.drawn) { p.resized = true; continue; }
+        }
+      }
+      p.resized = w !== W || h !== H;
       const ctx = p.ctx, d = p.loop.d;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = d.bg; ctx.fillRect(0, 0, w, h);
@@ -257,9 +274,17 @@ export function mountAll(root = document) {
       }
       p.drawn = target; p.dirty = false;
     }
-    if (any && !reduced.matches) schedule();
+    if (any && !reduced.matches) schedule(next);
   };
-  const schedule = () => { if (!scheduled) scheduled = requestAnimationFrame(frame); };
+  // web: no se pide un cuadro en cada refresco de la pantalla (60, 120 o 144 Hz) sino cuando toca el siguiente
+  // cuadro de los loops (30 fps): cada requestAnimationFrame hace que el navegador rehaga estilos, animaciones e
+  // intersecciones de toda la página. Lo que cambia (tamaño, tinte, visibilidad) se dibuja enseguida (wake).
+  const schedule = (wait = 0) => {
+    if (scheduled) return;
+    if (wait > 10) { scheduled = -1; timer = setTimeout(() => { scheduled = requestAnimationFrame(frame); }, wait - 6); }
+    else scheduled = requestAnimationFrame(frame);
+  };
+  const wake = () => { if (scheduled === -1) { clearTimeout(timer); scheduled = 0; } schedule(); };
   // web: el tinte cambia los colores del loop que ya está sonando, sin perder el cuadro en el que va
   const tint = p => {
     if (!p.loop || !p.base) return;
@@ -279,7 +304,7 @@ export function mountAll(root = document) {
       if (p.canvas.dataset.hvl !== url) return;
       p.base = data; p.loop = new Loop(data); p.tint = null; tint(p);
       p.offset = null; p.resume = 0; p.drawn = -1;
-      p.canvas.style.background = p.loop.d.bg; p.dirty = true; schedule();
+      p.canvas.style.background = p.loop.d.bg; p.dirty = true; wake();
     }).catch(error => console.warn(error));
   };
   const near = new IntersectionObserver(entries => {
@@ -297,7 +322,7 @@ export function mountAll(root = document) {
       else if (record.attributeName === 'data-hvl-tint') tint(p);
       else p.dirty = true;
     }
-    schedule();
+    wake();
   });
   const seen = new IntersectionObserver(entries => {
     for (const entry of entries) {
@@ -305,16 +330,20 @@ export function mountAll(root = document) {
       if (p.free && entry.isIntersecting && !p.visible && p.loop) { p.offset = null; p.resume = p.drawn >= 0 ? (p.drawn + 1) % p.loop.n : 0; }
       p.visible = entry.isIntersecting; p.dirty = true;
     }
-    schedule();
+    wake();
   });
-  const resized = new ResizeObserver(() => { for (const p of players) p.dirty = true; schedule(); });
+  // web: solo los lienzos que cambiaron de tamaño (antes se marcaban todos y se redibujaban todos)
+  const resized = new ResizeObserver(entries => {
+    for (const entry of entries) { const p = players.find(q => q.canvas === entry.target); if (p) p.resized = true; }
+    wake();
+  });
   for (const canvas of root.querySelectorAll('canvas[data-hvl]')) {
     const p = { canvas, ctx: canvas.getContext('2d'), loop: null, visible: false, requested: false, drawn: -1, dirty: true,
-      free: canvas.hasAttribute('data-hvl-free'), offset: null, resume: 0 };
+      free: canvas.hasAttribute('data-hvl-free'), offset: null, resume: 0, resized: false, sizeKey: '', sizeAt: 0 };
     players.push(p);
     near.observe(canvas); seen.observe(canvas); resized.observe(canvas);
     swapped.observe(canvas, { attributes: true, attributeFilter: ['data-hvl', 'data-hvl-tint', 'data-hvl-scale'] });
   }
-  reduced.addEventListener('change', () => { for (const p of players) p.dirty = true; schedule(); });
+  reduced.addEventListener('change', () => { for (const p of players) p.dirty = true; wake(); });
   return players;
 }
