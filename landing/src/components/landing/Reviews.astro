@@ -1,5 +1,8 @@
 ---
-/* Reseñas reales (Supabase): se dibujan en el build y el navegador las refresca (src/scripts/landing.ts). */
+/* Reseñas reales (Supabase): se dibujan en el build y el navegador las refresca (src/scripts/landing.ts).
+   Mismas tarjetas que el resto de la página: la primera, destacada (dos columnas y la letra más grande), y al
+   final una tarjeta para que los clientes dejen la suya. #reviews no ocupa caja (display: contents): sus
+   tarjetas y la de «deja la tuya» van en la misma cuadrícula. */
 import Icon from '../Icon.astro';
 import { useDict, type Lang } from '../../i18n';
 import type { Review } from '../../lib/supabase-rest';
@@ -15,19 +18,26 @@ const initials = (n: string | null) => (n || 'H').split(/\s+/).map((w) => w[0]).
       <h2 class="display h2"><span class="line">{d.rev.t1}</span><span class="line">{d.rev.t2}</span></h2>
       <p class="sec-lead">{d.rev.lead}</p>
     </header>
-    <div class="reviews" id="reviews" data-verified={d.rev.verified} data-anon={d.rev.anon} data-empty={d.rev.empty}>
-      {reviews && reviews.length ? reviews.map((r) => (
-        <figure class="rv">
-          <div class="rv-stars" role="img" aria-label={`${r.rating}/5`}>
-            {[1, 2, 3, 4, 5].map((n) => <Icon name="star" class={n > r.rating ? 'off' : undefined} />)}
-          </div>
-          <blockquote class="rv-q">“{r.text}”</blockquote>
-          <figcaption class="rv-who">
-            <span class="rv-av">{r.avatarUrl ? <img src={r.avatarUrl} alt="" width="38" height="38" loading="lazy" /> : initials(r.name)}</span>
-            <span><b>{r.name || d.rev.anon}</b><small>{d.rev.verified}</small></span>
-          </figcaption>
-        </figure>
-      )) : <p class="rv-empty">{reviews ? d.rev.empty : d.rev.error}</p>}
+    <div class="rv-grid">
+      <div class="reviews" id="reviews" data-verified={d.rev.verified} data-anon={d.rev.anon} data-empty={d.rev.empty}>
+        {reviews && reviews.length ? reviews.map((r) => (
+          <figure class="rv">
+            <div class="rv-stars" role="img" aria-label={`${r.rating}/5`}>
+              {[1, 2, 3, 4, 5].map((n) => <Icon name="star" class={n > r.rating ? 'off' : undefined} />)}
+            </div>
+            <blockquote class="rv-q">“{r.text}”</blockquote>
+            <figcaption class="rv-who">
+              <span class="rv-av">{r.avatarUrl ? <img src={r.avatarUrl} alt="" width="40" height="40" loading="lazy" /> : initials(r.name)}</span>
+              <span><b>{r.name || d.rev.anon}</b><small>{d.rev.verified}</small></span>
+            </figcaption>
+          </figure>
+        )) : <p class="rv rv-empty">{reviews ? d.rev.empty : d.rev.error}</p>}
+      </div>
+      <a class="rv rv-cta" href="/cuenta/biblioteca">
+        <b>{d.rev.ctaT}</b>
+        <span>{d.rev.ctaD}</span>
+        <span class="rv-cta-go">{d.rev.cta}<Icon name="arrowRight" /></span>
+      </a>
     </div>
     <template id="starTpl"><Icon name="star" /></template>
   </div>

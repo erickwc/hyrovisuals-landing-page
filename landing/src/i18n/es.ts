@@ -10,24 +10,24 @@ const es = {
     layout: 'Distribución', galtype: 'Tipo de gráfica', gallist: 'Gráficas', sections: 'Secciones', prev: 'Anterior', next: 'Siguiente',
   },
   nav: {
-    features: 'Funciones', action: 'En acción', reviews: 'Reseñas', faq: 'Preguntas', pricing: 'Adquirir',
+    features: 'Funciones', graphs: 'Gráficas', action: 'En acción', reviews: 'Reseñas', faq: 'Preguntas', pricing: 'Adquirir',
     login: 'Iniciar sesión', signup: 'Crear cuenta', account: 'Mi cuenta',
   },
-  ticker: ['Pago único', 'Desde 20 US$', 'Acceso de por vida', 'Windows y Mac', 'Para productores, DJs y creadores', '40 gráficas de audio'],
+  ticker: ['Pago único', 'Desde {price} US$', 'Acceso de por vida', 'Windows y Mac', 'Para productores, DJs y creadores', '40 gráficas de audio'],
   hero: {
     t0: 'No es otro visuals, es', t1a: 'El', t1b: 'mejor', t2: 'de la industria',
     lead: 'Quédate con los mismos visuales de siempre o elige algo que marque la diferencia. Tú decides cómo se ve tu música.',
     cta: 'Obtener Hyro Visuals', cta2: 'Míralo en acción',
-    pills: ['40 gráficas', 'Windows y macOS', 'Pago único', 'Licencia de por vida'],
   },
   stage: { live: 'En vivo' },
   feat: {
     live: 'En vivo · 30 fps', caption: 'en vivo, no es un vídeo: los trazos reales de la app',
+    // tres datos bajo las gráficas del inicio: [número, qué es, frase, sección a la que lleva]
     items: [
-      ['Se adapta solo', 'La franja vive arriba y acomoda las apps que tengas abiertas, en uno o varios monitores.'],
-      ['A tu estilo', '10 temáticas, 12 paletas y tu propio tono: Hyro se viste con la esencia de cada productor.'],
-      ['Windows y Mac', 'Sin límites de sistema: la misma experiencia en Windows 10 · 11 y macOS 14.2+.'],
-    ] as [string, string][],
+      ['40', 'gráficas', 'Medidores, espectros y visuales que bailan con tu música.', '#graficas'],
+      ['0', 'ventanas tapadas', 'La franja vive arriba y tus apps se acomodan solas debajo.', '#accion'],
+      ['1', 'solo pago', 'Licencia de por vida para Windows y Mac. Sin suscripciones.', '#comprar'],
+    ] as [string, string, string, string][],
   },
   act: {
     eyebrow: 'En acción', t1: 'Así funciona', t2: 'Hyro Visuals', lead: 'Mira todo lo que puedes hacer con él.',
@@ -95,20 +95,16 @@ const es = {
   gal: {
     eyebrow: 'Gráficas', t1: 'Una gráfica', t2: 'para cada oído',
     lead: 'Medidores que no mienten y visuales que bailan con tu música: cada foto es la gráfica real de la app.',
-    all: 'Todas', meter: 'Medición', wave: 'Espectro y onda', gen: 'Generativas', filter: 'Filtrar',
-    use: {
-      meter: 'Ideal para mezclar y masterizar.',
-      wave: 'Ideal para ver qué está pasando en tu mezcla.',
-      gen: 'Ideal para streams, videos y sets en vivo.',
-    } as Record<string, string>,
+    meter: 'Medición', wave: 'Espectro y onda', gen: 'Generativas',
   },
   rev: {
     eyebrow: 'Reseñas', t1: 'Lo que dicen', t2: 'los productores', lead: 'Productores que ya tienen Hyro Visuals abierto en cada sesión.',
     verified: 'Cliente verificado', anon: 'Cliente de Hyro',
     empty: 'Todavía no hay reseñas. Los clientes pueden dejar la suya desde su biblioteca.', error: 'No pudimos cargar las reseñas.',
+    ctaT: '¿Ya lo usas?', ctaD: 'Cuéntale a otros productores qué te parece: deja tu reseña desde tu biblioteca.', cta: 'Dejar mi reseña',
   },
   faq: {
-    t1: 'Preguntas', t2: 'frecuentes', min: 'Requisitos mínimos',
+    eyebrow: 'Ayuda', t1: 'Preguntas', t2: 'frecuentes', lead: 'Todo lo que necesitas saber antes de instalarlo.', min: 'Requisitos mínimos',
     cols: [
       [
         { q: '¿Cuándo recibo mi clave y los instaladores?', a: 'Al instante. En cuanto se confirma el pago, tu clave de activación y los instaladores para Windows y macOS aparecen en la biblioteca de tu cuenta, listos para descargar y activar.' },
@@ -132,7 +128,7 @@ const es = {
   buy: {
     eyebrow: 'Licencia', t1: 'Adquiérelo', t2: 'hoy',
     lead: 'Pago único y licencia de por vida. Todos los planes incluyen todo: solo cambia la cantidad de claves.',
-    choose: 'Elige tu licencia',
+    choose: 'Elige tu licencia', feats: ['40 gráficas', 'Windows y macOS', 'Pago único'],
     incl: ['40 gráficas, de los medidores a las generativas', 'Instaladores para Windows y macOS', 'Actualizaciones de por vida', 'Tus claves y descargas en tu cuenta', 'Sin suscripciones'],
     lifetime: 'De por vida', software: 'Licencia de software', invoiceNo: 'N.º',
     licl: 'Licencia', date: 'Fecha', keysl: 'Claves', os: 'Sistema', total: 'Total', once: 'Pago único',

@@ -1,40 +1,52 @@
 ---
-/* «Una gráfica para cada oído»: las 40 gráficas en tarjetas, cuatro por fila. Cada tarjeta lleva la foto de la
-   gráfica (public/gallery, sacadas de la app con los colores del inicio: web-loops/scripts/record.mjs --stills en
-   Hyro visual), su número y tipo, qué muestra y para qué sirve. Las fotos se cargan al acercarse (loading lazy). */
+/* «Una gráfica para cada oído»: las 40 gráficas en tres filas que pasan solas, una por tipo (espectro y onda,
+   generativas y medición), de borde a borde. Cada recuadro es la foto de la gráfica (public/gallery, sacadas de
+   la app con los colores del inicio: web-loops/scripts/record.mjs --stills en Hyro visual) con su nombre; la
+   primera tarjeta de cada fila dice el tipo y cuántas son. Cada fila va dos veces seguida: correrla la mitad la
+   deja igual que al empezar. Se detiene al pasar el cursor; sin movimiento (reduced motion) se desliza a mano.
+   La búsqueda lleva a una gráfica con el evento gallery:go (src/scripts/landing.ts). */
 import { useDict, type Lang } from '../../i18n';
-import { GRAPHS } from '../../data/gallery';
+import { GRAPHS, type GraphCat } from '../../data/gallery';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const d = useDict(lang);
 const en = lang === 'en';
-const catLabel = { meter: d.gal.meter, wave: d.gal.wave, gen: d.gal.gen } as const;
+const catLabel: Record<GraphCat, string> = { meter: d.gal.meter, wave: d.gal.wave, gen: d.gal.gen };
+// [tipo, índice de cada gráfica en GRAPHS]
+const ROWS = (['wave', 'gen', 'meter'] as GraphCat[]).map((cat) => ({
+  cat,
+  items: GRAPHS.map((g, i) => [g, i] as const).filter(([g]) => g[1] === cat),
+}));
 ---
-<section class="sec" id="graficas">
+<section class="sec gal-sec" id="graficas">
   <div class="wrap">
     <header class="sec-head">
       <p class="eyebrow">{d.gal.eyebrow}</p>
       <h2 class="display h2"><span class="line">{d.gal.t1}</span><span class="line">{d.gal.t2}</span></h2>
       <p class="sec-lead">{d.gal.lead}</p>
     </header>
+  </div>
 
-    <div class="gx" id="gallery">
-      <ul class="gx-grid" aria-label={d.a11y.gallist}>
-        {GRAPHS.map(([id, cat, nes, nen, des, den], i) => (
-          <li class="gx-card">
-            <div class="gx-shot">
-              <img class="v-dark" src={`/gallery/${id}-dark.webp`} alt={en ? nen : nes} width="800" height="500" loading="lazy" decoding="async" />
-              <img class="v-light" src={`/gallery/${id}-light.webp`} alt={en ? nen : nes} width="800" height="500" loading="lazy" decoding="async" />
-            </div>
-            <div class="gx-cap">
-              <span class="gx-meta"><b>{String(i + 1).padStart(2, '0')}</b> / {GRAPHS.length} · {catLabel[cat]}</span>
-              <h3>{en ? nen : nes}</h3>
-              <p>{en ? den : des}</p>
-              <em>{d.gal.use[cat]}</em>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
+  <div class="gl" id="gallery">
+    {ROWS.map(({ cat, items }, r) => (
+      <div class={`gl-row${r % 2 ? ' gl-rev' : ''}`}>
+        <ul class="gl-track" style={`--n:${items.length + 1}`} aria-label={catLabel[cat]}>
+          {[0, 1].map((copy) => (
+            <>
+              <li class="gl-tile gl-kind" aria-hidden={copy ? 'true' : undefined}>
+                <b class="display">{items.length}</b><span>{catLabel[cat]}</span>
+              </li>
+              {items.map(([g, i]) => (
+                <li class="gl-tile" data-i={copy ? undefined : i} aria-hidden={copy ? 'true' : undefined}>
+                  <img class="v-dark" src={`/gallery/${g[0]}-dark.webp`} alt={copy ? '' : en ? g[3] : g[2]} width="800" height="500" loading="lazy" decoding="async" />
+                  <img class="v-light" src={`/gallery/${g[0]}-light.webp`} alt={copy ? '' : en ? g[3] : g[2]} width="800" height="500" loading="lazy" decoding="async" />
+                  <span class="gl-name">{en ? g[3] : g[2]}</span>
+                </li>
+              ))}
+            </>
+          ))}
+        </ul>
+      </div>
+    ))}
   </div>
 </section>

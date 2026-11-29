@@ -96,8 +96,16 @@ const MIX = [C.orange, C.green, C.blue, C.purple, C.pink, C.khaki, C.salmon, C.g
           <i class="lv-head"></i>
         </div>
         <div class="lv-heads">
-          {ARRANGE.map((t) => (
-            <div class="lv-th"><span class="lv-name" style={`--c:${t.color}`}>{t.name}</span><span class="lv-vol">{t.vol}</span><span class="lv-sm">S</span></div>
+          {ARRANGE.map((t, i) => (
+            <div class="lv-th" style={`--c:${t.color}`}>
+              <span class="lv-name"><Icon name="chevronDown" />{t.name}</span>
+              <span class="lv-out">Main<Icon name="chevronDown" /></span>
+              <span class="lv-num">{i + 1}</span>
+              <span class="lv-sm">S</span>
+              <i class="lv-arm"></i>
+              <span class="lv-vol">{t.vol}</span>
+              <span class="lv-sm">C</span>
+            </div>
           ))}
         </div>
       </div>

@@ -10,7 +10,7 @@ const s = d.search;
 type Entry = { t: string; s: string; tag: string; href: string; i?: number };
 const index: Entry[] = [
   { t: d.nav.features, s: d.feat.caption, tag: s.section, href: '#funciones' },
-  ...d.feat.items.map(([t, desc]) => ({ t, s: desc, tag: d.nav.features, href: '#funciones' })),
+  ...d.feat.items.map(([n, t, desc, href]) => ({ t: `${n} ${t}`, s: desc, tag: d.nav.features, href })),
   { t: d.nav.action, s: d.act.lead, tag: s.section, href: '#accion' },
   ...d.act.steps.map(([t, desc], i) => ({ t, s: desc, tag: s.step, href: '#accion', i })),
   { t: d.gal.eyebrow, s: d.gal.lead, tag: s.section, href: '#graficas' },

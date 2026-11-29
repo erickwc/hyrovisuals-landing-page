@@ -1,20 +1,25 @@
 ---
 import Icon from '../Icon.astro';
 import { useDict, type Lang } from '../../i18n';
-interface Props { lang: Lang }
-const { lang } = Astro.props;
+interface Props { lang: Lang; from: number }
+const { lang, from } = Astro.props;
+// «Desde {price} US$»: el plan más barato al compilar (landing.ts lo actualiza si cambió en el panel)
+const money = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 const d = useDict(lang);
 // el interruptor de idioma lleva siempre al otro
 const other = lang === 'es' ? { code: 'en', href: '/en/', name: 'English' } : { code: 'es', href: '/', name: 'Español' };
 const links = [
-  ['#funciones', d.nav.features], ['#accion', d.nav.action], ['#resenas', d.nav.reviews], ['#preguntas', d.nav.faq], ['#comprar', d.nav.pricing],
+  ['#graficas', d.nav.graphs], ['#accion', d.nav.action], ['#resenas', d.nav.reviews], ['#preguntas', d.nav.faq], ['#comprar', d.nav.pricing],
 ];
 ---
 <a class="skip" href="#main">{d.a11y.skip}</a>
 <header class="nav" id="nav">
   <div class="ticker" aria-hidden="true">
     <div class="ticker-track">
-      {[0, 1, 2].map(() => d.ticker.map((t) => <span>{t}</span>))}
+      {[0, 1, 2].map(() => d.ticker.map((t) => {
+        const [a, b] = t.split('{price}');
+        return <span>{b === undefined ? t : <>{a}<span class="js-from">{money(from)}</span>{b}</>}</span>;
+      }))}
     </div>
   </div>
   <div class="wrap nav-inner">

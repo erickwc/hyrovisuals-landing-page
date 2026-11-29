@@ -12,23 +12,22 @@ const en: Dict = {
     layout: 'Layout', galtype: 'Graph type', gallist: 'Graphs', sections: 'Sections', prev: 'Previous', next: 'Next',
   },
   nav: {
-    features: 'Features', action: 'In action', reviews: 'Reviews', faq: 'FAQ', pricing: 'Get it',
+    features: 'Features', graphs: 'Graphs', action: 'In action', reviews: 'Reviews', faq: 'FAQ', pricing: 'Get it',
     login: 'Log in', signup: 'Sign up', account: 'My account',
   },
-  ticker: ['One-time payment', 'From 20 US$', 'Lifetime access', 'Mac and Windows', 'For producers, DJs and creators', '40 audio graphs'],
+  ticker: ['One-time payment', 'From {price} US$', 'Lifetime access', 'Mac and Windows', 'For producers, DJs and creators', '40 audio graphs'],
   hero: {
     t0: 'It’s not just another visualizer, it’s', t1a: 'The', t1b: 'best', t2: 'in the industry',
     lead: 'Stick with the same visuals as always or pick something that makes a difference. You decide how your music looks.',
     cta: 'Get Hyro Visuals', cta2: 'See it in action',
-    pills: ['40 graphs', 'Windows & macOS', 'One-time payment', 'Lifetime license'],
   },
   stage: { live: 'Live' },
   feat: {
     live: 'Live · 30 fps', caption: 'live, not a video: the app’s real strokes',
     items: [
-      ['Fits on its own', 'The strip lives on top and arranges the apps you have open, on one or several monitors.'],
-      ['Your style', '10 styles, 12 palettes and your own tone: Hyro dresses up in every producer’s essence.'],
-      ['Windows & Mac', 'No system limits: the same experience on Windows 10 · 11 and macOS 14.2+.'],
+      ['40', 'graphs', 'Meters, spectrums and visuals that dance to your music.', '#graficas'],
+      ['0', 'windows covered', 'The strip lives on top and your apps fit themselves below.', '#accion'],
+      ['1', 'payment', 'A lifetime license for Windows and Mac. No subscriptions.', '#comprar'],
     ],
   },
   act: {
@@ -90,20 +89,16 @@ const en: Dict = {
   gal: {
     eyebrow: 'Graphs', t1: 'A graph', t2: 'for every ear',
     lead: 'Meters that don’t lie and visuals that dance with your music: every photo is the app’s real graph.',
-    all: 'All', meter: 'Metering', wave: 'Spectrum & wave', gen: 'Generative', filter: 'Filter',
-    use: {
-      meter: 'Great for mixing and mastering.',
-      wave: 'Great for seeing what’s going on in your mix.',
-      gen: 'Great for streams, videos and live sets.',
-    },
+    meter: 'Metering', wave: 'Spectrum & wave', gen: 'Generative',
   },
   rev: {
     eyebrow: 'Reviews', t1: 'What producers', t2: 'are saying', lead: 'Producers who keep Hyro Visuals open in every session.',
     verified: 'Verified customer', anon: 'Hyro customer',
     empty: 'No reviews yet. Customers can leave theirs from their library.', error: 'We couldn’t load the reviews.',
+    ctaT: 'Already using it?', ctaD: 'Tell other producers what you think: leave your review from your library.', cta: 'Leave a review',
   },
   faq: {
-    t1: 'Frequent', t2: 'questions', min: 'Minimum requirements',
+    eyebrow: 'Help', t1: 'Frequent', t2: 'questions', lead: 'Everything you need to know before installing it.', min: 'Minimum requirements',
     cols: [
       [
         { q: 'When do I get my key and the installers?', a: 'Instantly. As soon as the payment is confirmed, your activation key and the Windows and macOS installers show up in your account library, ready to download and activate.' },
@@ -127,7 +122,7 @@ const en: Dict = {
   buy: {
     eyebrow: 'License', t1: 'Get it', t2: 'today',
     lead: 'One-time payment, lifetime license. Every plan includes everything: only the number of keys changes.',
-    choose: 'Choose your license',
+    choose: 'Choose your license', feats: ['40 graphs', 'Windows & macOS', 'One-time payment'],
     incl: ['40 graphs, from meters to generative visuals', 'Installers for Windows and macOS', 'Lifetime updates', 'Your keys and downloads in your account', 'No subscriptions'],
     lifetime: 'Lifetime', software: 'Software license', invoiceNo: 'No.',
     licl: 'License', date: 'Date', keysl: 'Keys', os: 'System', total: 'Total', once: 'One-time payment',

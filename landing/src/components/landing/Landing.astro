@@ -24,11 +24,12 @@ await Promise.all([
 ]);
 ---
 <Base lang={lang}>
-  <Nav lang={lang} />
+  <Nav lang={lang} from={Math.min(...plans.map((p) => p.price))} />
   <main id="main">
     <Hero lang={lang} />
-    <Tour lang={lang} />
+    <!-- primero las gráficas (lo que se va a ver) y luego cómo se usa -->
     <Gallery lang={lang} />
+    <Tour lang={lang} />
     <Reviews lang={lang} reviews={reviews} />
     <Faq lang={lang} />
     <Buy lang={lang} plans={plans} />

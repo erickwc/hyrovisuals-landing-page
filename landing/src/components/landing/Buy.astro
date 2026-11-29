@@ -42,7 +42,7 @@ const i18n = { names: b.plan, keyShort: b.keyShort, months: b.months, invoice: b
         <div class="tk-top">
           <div class="tk-row"><span>{b.software}</span><b id="tkNo">{b.invoiceNo} {invoiceNo(sel)}</b></div>
           <p class="tk-title display"><span>Hyro</span><span>Visuals</span></p>
-          <ul class="tk-feats">{d.hero.pills.slice(0, 3).map((t) => <li>{t}</li>)}</ul>
+          <ul class="tk-feats">{b.feats.map((t) => <li>{t}</li>)}</ul>
         </div>
         <div class="tk-perf" id="tkPerf"></div>
         <div class="tk-bottom">

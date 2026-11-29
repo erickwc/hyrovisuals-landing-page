@@ -1,7 +1,9 @@
 ---
-/* «Así funciona» · vista «En tu pantalla»: un estudio visto desde la silla (1600 × 900 px del dibujo). Al fondo,
-   el monitor con la franja en vivo sobre un DAW de arreglo y una laptop con un DAW de patrones (ahí se ven
-   Pantallas, el modo individual y la cuadrícula); adelante, un teclado MIDI en perspectiva que se toca solo.
+/* «Así funciona» · vista «En tu pantalla»: un estudio visto desde la silla (1600 × 900 px del dibujo). Las
+   pantallas mandan: al fondo, el monitor (960 × 540) con la franja en vivo sobre un DAW de arreglo y, a la
+   derecha, una laptop tipo Mac con un DAW de patrones (ahí se ven Pantallas, el modo individual y la cuadrícula).
+   La línea de la mesa pasa por detrás de las dos, alta, para dar profundidad; adelante, un teclado MIDI en
+   primera persona que llega a las orillas del recuadro y se toca solo.
    Las ventanas de otras apps y la gráfica que se arrastra fuera de la franja aparecen en sus pasos
    (src/scripts/tour.ts). Las gráficas son grabaciones .hvl reales, siempre en oscuro como el programa. */
 import Icon from '../Icon.astro';
@@ -14,28 +16,70 @@ const { lang } = Astro.props;
 const mk = useDict(lang).mk;
 const name = (id: string) => graphName(id, lang);
 const loop = (id: string) => `/loops/${id}-dark.hvl`;
+const f = (n: number) => n.toFixed(1);
 
 // gráficas en vivo: [id del loop (public/loops/<id>-dark.hvl), proporción de la grabación]
+// la franja del monitor: proporciones que suman 12 → 960 / 12 = 80 px de alto (ver .dk-strip-main)
 const MAIN: [string, number][] = [['threads', 1.8], ['rgbwaves', 1.8], ['levels', 1], ['vumodern', 1.8], ['pixelorb', 1.8], ['dynamics', 1], ['synapse', 1.8], ['tuner', 1]];
 const SIDE: [string, number][] = [['synapse', 1.8], ['wavetrail', 1.8], ['phasecore', 1.2], ['interference', 1.8], ['bands', 1.8], ['levels', 1], ['tuner', 1]];
-const GRID: [string, number][][] = [[['threads', 1.8], ['synapse', 1.8]], [['pixelglobe', 1.2], ['wavetrail', 1.8], ['dynamics', 1]]];
+// cuadrícula: solo las gráficas, de borde a borde de la pantalla: cada fila crece según 100 / suma de proporciones
+// (el alto que tendría con su proporción; × 100 porque si los flex-grow suman menos de 1 no llenan la pantalla)
+const GRID: [string, number][][] = [[['threads', 1.8], ['synapse', 1.8]], [['wavetrail', 1.8], ['dynamics', 1]]];
 // modo individual en la laptop: [id, proporción, x, y, ancho]
 const WINS: [string, number, number, number, number][] = [['synapse', 1.8, 12, 14, 170], ['phasecore', 1.2, 198, 24, 112], ['rgbwaves', 1.8, 36, 140, 170], ['dynamics', 1, 334, 128, 92]];
 const KNOBS = ['Cutoff', 'Res', 'Env', 'LFO', 'Drive', 'Mix'];
 
-// --- el teclado MIDI, en perspectiva: punto de fuga (800, 360); el borde de adelante (y 940) queda fuera
-const VP = { x: 800, y: 360 }, NEAR = 940;
+// --- la laptop (px desde su esquina, ver .dk-laptop): tapa de 464 × 302 y, debajo, la base en perspectiva:
+// bisagra, la cubierta (más ancha adelante), el teclado, el trackpad y el canto de adelante (el grosor)
+const LX0 = 39, LX1 = 503;                          // la tapa y el borde de atrás de la base
+const DB = 8, DF = 74, FACE = 10;                    // la cubierta va de y 8 a 74 (la tapa termina en 4); el canto, 10 de alto
+const deckL = (y: number) => LX0 - 37 * ((y - DB) / (DF - DB));
+const deckR = (y: number) => LX1 + 43 * ((y - DB) / (DF - DB));
+const pt = (x: number, y: number) => `${f(x)},${f(y)}`;
+/** Un trapecio dentro de la cubierta: entre y1 e y2, a una fracción a–b del ancho (con margen m a cada lado). */
+const onDeck = (a: number, b: number, y1: number, y2: number, m = 0) => {
+  const at = (t: number, y: number) => deckL(y) + m + (deckR(y) - deckL(y) - 2 * m) * t;
+  return [pt(at(a, y1), y1), pt(at(b, y1), y1), pt(at(b, y2), y2), pt(at(a, y2), y2)].join(' ');
+};
+// teclado: 5 filas; cada fila, sus teclas (anchos relativos); la de abajo con la barra espaciadora
+const ROWS: number[][] = [
+  Array(14).fill(1), [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.6], [1.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.1],
+  [1.8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.8], [1, 1, 1.2, 5.4, 1.2, 1, 1, 1],
+];
+const KEYS = ROWS.flatMap((row, r) => {
+  const y1 = DB + 7 + r * 6.4, y2 = y1 + (r === 0 ? 3.6 : 5);
+  const total = row.reduce((t, w) => t + w, 0), gap = 0.012;
+  let a = 0;
+  return row.map((w) => {
+    const from = a / total, to = (a + w) / total;
+    a += w;
+    return onDeck(from + gap / 2, to - gap / 2, y1, y2, 46);
+  });
+});
+const DECK = [pt(LX0, DB), pt(LX1, DB), pt(deckR(DF), DF), pt(deckL(DF), DF)].join(' ');
+const WELL = onDeck(0, 1, DB + 4, DB + 39, 42);
+const PAD = onDeck(0.31, 0.69, DB + 44, DB + 61, 0);
+const FRONT = `M${f(deckL(DF))} ${DF} H${f(deckR(DF))} Q${f(deckR(DF) + 2)} ${DF + 5} ${f(deckR(DF) - 3)} ${DF + FACE - 1} Q${f(deckR(DF) - 6)} ${DF + FACE} ${f(deckR(DF) - 12)} ${DF + FACE} H${f(deckL(DF) + 12)} Q${f(deckL(DF) + 6)} ${DF + FACE} ${f(deckL(DF) + 3)} ${DF + FACE - 1} Q${f(deckL(DF) - 2)} ${DF + 5} ${f(deckL(DF))} ${DF} Z`;
+const MID = (deckL(DF) + deckR(DF)) / 2;
+const SCOOP = `M${f(MID - 32)} ${DF} Q${f(MID)} ${DF + 5} ${f(MID + 32)} ${DF}`;
+
+// --- el teclado MIDI, en perspectiva: el horizonte (los ojos) a la altura del medio del monitor, punto de fuga
+// (800, 300); x medidos en el borde de adelante (y 980), que queda fuera del dibujo. Es más ancho que el
+// recuadro: llega a las orillas
+const VP = { x: 800, y: 300 }, NEAR = 980;
 const k = (y: number) => (y - VP.y) / (NEAR - VP.y);
 const px = (x: number, y: number) => VP.x + (x - VP.x) * k(y);
-const f = (n: number) => n.toFixed(1);
 /** Un rectángulo sobre la mesa (x medidos en el borde de adelante) visto en perspectiva. */
 const quad = (x1: number, x2: number, y1: number, y2: number) =>
   [[px(x1, y1), y1], [px(x2, y1), y1], [px(x2, y2), y2], [px(x1, y2), y2]].map(([x, y]) => `${f(x)},${f(y)}`).join(' ');
-const KX = -250, KW = 50, KN = 42, FAR = 735; // teclas: 42 blancas desde x -250, de 50 de ancho
-const WHITE = Array.from({ length: KN }, (_, i) => quad(KX + KW * i, KX + KW * (i + 1), FAR, NEAR + 20));
-// negras después de do, re, fa, sol y la (la primera blanca es un do)
+const TOP = 742, BED = 794;                           // borde de atrás del teclado y comienzo de las teclas
+// el frente sigue más abajo del dibujo: en el celular (recuadro 4:3) también llega al borde de abajo
+const END = 1170;
+const KX = -480, KW = 58, KN = 45;                    // 45 blancas desde x -480 (la primera es un do)
+const WHITE = Array.from({ length: KN }, (_, i) => quad(KX + KW * i, KX + KW * (i + 1), BED, END));
+// negras después de do, re, fa, sol y la
 const BLACK = Array.from({ length: KN - 1 }, (_, i) => i).filter((i) => [0, 1, 3, 4, 5].includes(i % 7));
-const black = (i: number) => { const c = KX + KW * (i + 1); return quad(c - 15, c + 15, FAR, 815); };
+const black = (i: number) => { const c = KX + KW * (i + 1); return quad(c - 17, c + 17, BED, 884); };
 // lo que se toca: [tecla (w = blanca, b = negra después de esa blanca), tiempo en que empieza, tiempos que dura]
 // 8 tiempos a 140 BPM, como la sesión del DAW; acordes a la izquierda y una melodía a la derecha
 const BEAT = 60 / 140;
@@ -44,23 +88,30 @@ const PLAY: [string, number, number][] = [
   ['w24', 0, 1], ['b24', 1, 1], ['w26', 2, 1], ['w27', 3, 1], ['w26', 4, 2], ['b22', 6, 1], ['w24', 7, 1],
 ];
 const pressPoints = (key: string) => (key[0] === 'w' ? WHITE[+key.slice(1)] : black(+key.slice(1)));
-// panel de arriba del teclado: ruedas, pads, pantalla y perillas
-const WHEELS = [quad(-205, -175, 668, 728), quad(-160, -130, 668, 728)];
-const PADS = [0, 1].flatMap((r) => [0, 1, 2, 3].map((c) => quad(-60 + c * 120, 40 + c * 120, 668 + r * 32, 694 + r * 32)));
-const SCREEN = quad(470, 830, 670, 726);
-const KNOB_Y = 698, KNOB_R = 26;
-const KNOB = Array.from({ length: 8 }, (_, i) => ({ cx: px(940 + i * 115, KNOB_Y), rx: KNOB_R * k(KNOB_Y), ry: KNOB_R * k(KNOB_Y) * 0.42 }));
+// panel de arriba del teclado: pads, pantalla y perillas
+const PADS = [0, 1].flatMap((r) => [0, 1, 2, 3].map((c) => quad(60 + c * 110, 150 + c * 110, 750 + r * 18, 764 + r * 18)));
+const SCREEN = quad(560, 1000, 750, 782);
+const KNOB_Y = 766, KNOB_R = 22;
+const KNOB = Array.from({ length: 8 }, (_, i) => ({ cx: px(1090 + i * 95, KNOB_Y), rx: KNOB_R * k(KNOB_Y), ry: KNOB_R * k(KNOB_Y) * 0.42 }));
 const screenWave = (() => {
   let d = '';
-  for (let i = 0; i <= 40; i++) {
-    const x = 490 + i * 8.5, y = 698 + Math.sin(i * 0.9) * 9 * Math.exp(-i / 30);
+  for (let i = 0; i <= 44; i++) {
+    const x = 580 + i * 9, y = 766 + Math.sin(i * 0.9) * 8 * Math.exp(-i / 32);
     d += `${i ? 'L' : 'M'}${f(px(x, y))} ${f(y)}`;
   }
   return d;
 })();
 ---
 <div class="plano pl-desk" data-view="desk" aria-hidden="true">
+  <!-- el borde de la mesa: pasa por detrás de las pantallas (las tapan) y sigue hasta las orillas -->
   <i class="dk-desk"></i>
+
+  <!-- el pie del monitor, apoyado en la mesa (va detrás del monitor) -->
+  <svg class="dk-stand" viewBox="0 0 280 72">
+    <polygon class="dk-st-plate" points="52,40 228,40 240,62 40,62" />
+    <path class="dk-st-plate" d="M40 62 H240 V66 Q240 68 237 68 H43 Q40 68 40 66 Z" />
+    <rect class="dk-st-neck" x="115" y="-2" width="50" height="50" />
+  </svg>
 
   <!-- el monitor: la franja arriba y el DAW debajo -->
   <div class="dk-mon dk-main">
@@ -101,10 +152,18 @@ const screenWave = (() => {
       <div class="dk-card dk-screencard"><b>{mk.screens}</b><span>{mk.perScreen}<i class="pl-tog"></i></span></div>
     </div>
   </div>
-  <i class="dk-stand"></i>
 
-  <!-- la laptop -->
+  <!-- la laptop, tipo Mac: tapa con muesca y, en perspectiva, la base con teclado, trackpad y su grosor -->
   <div class="dk-laptop">
+    <svg class="dk-lbase" viewBox="0 0 548 86">
+      <polygon class="dk-lb-deck" points={DECK} />
+      <path class="dk-lb-face" d={FRONT} />
+      <path class="dk-lb-line" d={SCOOP} />
+      <polygon class="dk-lb-well" points={WELL} />
+      {KEYS.map((p) => <polygon class="dk-lb-key" points={p} />)}
+      <polygon class="dk-lb-pad" points={PAD} />
+      <rect class="dk-lb-hinge" x="70" y="3" width="408" height="6" rx="2" />
+    </svg>
     <div class="dk-lid">
       <div class="dk-scr">
         <TourDaw lang={lang} kind="pattern" class="dk-daw2" />
@@ -121,28 +180,24 @@ const screenWave = (() => {
           ))}
         </div>
         <div class="dk-layer dk-gridwin" data-layer="grid">
-          <span class="hv-logo">HYRO VISUALS</span>
-          {GRID.map((row) => (
-            <div class="dk-grow" style={`--sum:${row.reduce((t, [, ar]) => t + ar, 0)}`}>
-              {row.map(([id, ar], i) => <div class="pl-tile" style={`--ar:${ar};--i:${i}`}><canvas data-hvl={loop(id)}></canvas></div>)}
-            </div>
-          ))}
+          {GRID.map((row) => {
+            const sum = row.reduce((t, [, ar]) => t + ar, 0);
+            return (
+              <div class="dk-grow" style={`--g:${(100 / sum).toFixed(2)}`}>
+                {row.map(([id, ar], i) => <div class="pl-tile" style={`--ar:${ar};--i:${i}`}><canvas data-hvl={loop(id)}></canvas></div>)}
+              </div>
+            );
+          })}
         </div>
       </div>
       <i class="dk-notch"></i>
     </div>
-    <svg class="dk-lbase" viewBox="0 0 540 40">
-      <path class="dk-lb-body" d="M27 1 H493 L532 31 Q532 36 527 36 H13 Q8 36 8 31 Z" />
-      <path class="dk-lb-keys" d="M60 5 H460 L482 17 H38 Z" />
-      <path class="dk-lb-pad" d="M215 20 H325 L333 30 H207 Z" />
-    </svg>
   </div>
 
   <!-- el teclado MIDI, desde la silla: algunas teclas se presionan al ritmo de la sesión (140 BPM) -->
   <svg class="dk-midi" viewBox="0 0 1600 900" preserveAspectRatio="none">
-    <polygon class="dk-m-body" points={quad(-300, 1900, 662, NEAR + 20)} />
-    <polygon class="dk-m-bed" points={quad(-262, 1862, 731, NEAR + 20)} />
-    {WHEELS.map((p) => <polygon class="dk-m-ctl" points={p} />)}
+    <polygon class="dk-m-body" points={quad(-760, 2360, TOP, END)} />
+    <polygon class="dk-m-bed" points={quad(-720, 2320, BED - 4, END)} />
     {PADS.map((p) => <polygon class="dk-m-ctl" points={p} />)}
     <polygon class="dk-m-ctl" points={SCREEN} />
     <path class="dk-m-wave" d={screenWave} />
@@ -156,11 +211,11 @@ const screenWave = (() => {
   <div class="dk-dim"><span>{mk.range}</span></div>
 
   <!-- zonas de los pasos (x, y, ancho, alto en px del dibujo) y dónde va su número -->
-  <i class="pl-zone" data-zone="strip" data-pin="34,77" style="left:20px;top:20px;width:720px;height:220px"></i>
-  <i class="pl-zone" data-zone="toolbar" data-pin="1014,46" style="left:560px;top:25px;width:460px;height:130px"></i>
-  <i class="pl-zone" data-zone="fit" data-pin="1014,120" style="left:60px;top:15px;width:960px;height:600px"></i>
-  <i class="pl-zone" data-zone="drag" data-pin="503,130" style="left:220px;top:25px;width:640px;height:400px"></i>
-  <i class="pl-zone" data-zone="screens" data-pin="1100,268" style="left:40px;top:15px;width:1520px;height:640px"></i>
-  <i class="pl-zone" data-zone="individual" data-pin="1300,268" style="left:1050px;top:250px;width:500px;height:400px"></i>
-  <i class="pl-zone" data-zone="grid" data-pin="1500,268" style="left:1050px;top:250px;width:500px;height:400px"></i>
+  <i class="pl-zone" data-zone="strip" data-pin="12,75" style="left:4px;top:14px;width:760px;height:236px"></i>
+  <i class="pl-zone" data-zone="toolbar" data-pin="1074,52" style="left:600px;top:20px;width:480px;height:150px"></i>
+  <i class="pl-zone" data-zone="fit" data-pin="1074,132" style="left:44px;top:12px;width:1020px;height:620px"></i>
+  <i class="pl-zone" data-zone="drag" data-pin="560,152" style="left:250px;top:24px;width:680px;height:420px"></i>
+  <i class="pl-zone" data-zone="screens" data-pin="1120,268" style="left:30px;top:12px;width:1560px;height:690px"></i>
+  <i class="pl-zone" data-zone="individual" data-pin="1323,268" style="left:1060px;top:262px;width:530px;height:430px"></i>
+  <i class="pl-zone" data-zone="grid" data-pin="1526,268" style="left:1060px;top:262px;width:530px;height:430px"></i>
 </div>

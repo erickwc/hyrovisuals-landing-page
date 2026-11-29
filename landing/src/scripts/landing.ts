@@ -23,10 +23,16 @@ const TEXT_ATTRS = ['aria-label', 'title', 'alt', 'placeholder', 'href', 'data-t
   'data-suggest', 'data-new', 'data-msg', 'data-lang', 'data-index', 'data-i18n', 'data-anon'];
 // partes que arman los scripts: no se comparan (se repintan con lang:change)
 const OWN_PARTS = '#searchResults, #reviews, #buyPlans, script, style, template, canvas, svg';
+// Lo que no es texto de la página no cuenta al emparejar: scripts, estilos… y lo que agregan otros. En byhyro.com
+// Cloudflare mete su script de estadísticas al abrir la página pero no al traerla con fetch: con una comparación
+// estricta (misma cantidad de hijos) no se copiaba nada y el idioma no cambiaba.
+const NOT_TEXT = new Set(['SCRIPT', 'STYLE', 'LINK', 'NOSCRIPT', 'TEMPLATE', 'IFRAME']);
+const kids = (n: Node) => Array.from(n.childNodes).filter((c) => (c.nodeType === Node.TEXT_NODE
+  ? !!c.nodeValue?.trim() : c.nodeType === Node.ELEMENT_NODE && !NOT_TEXT.has((c as Element).tagName)));
+const key = (n: Node) => (n.nodeType === Node.TEXT_NODE ? '#text' : `${(n as Element).tagName}#${(n as Element).id}.${(n as Element).classList[0] ?? ''}`);
 function syncNode(a: Node, b: Node, miss: { n: number }) {
   if (a.nodeType === Node.TEXT_NODE) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
   const ea = a as Element, eb = b as Element;
-  if (ea.tagName !== eb.tagName) { miss.n++; return; }
   for (const name of TEXT_ATTRS) {
     // «Mi cuenta» lleva al panel del administrador si corresponde (lo decide account())
     if (name === 'href' && ea.matches('.nav-account, .mm-account')) continue;
@@ -34,14 +40,24 @@ function syncNode(a: Node, b: Node, miss: { n: number }) {
     if (v !== null && ea.getAttribute(name) !== v) ea.setAttribute(name, v);
   }
   if (ea.matches(OWN_PARTS)) return;
-  const kids = (n: Node) => Array.from(n.childNodes).filter((c) => c.nodeType === Node.ELEMENT_NODE || c.nodeType === Node.TEXT_NODE);
-  const ka = kids(a), kb = kids(b);
-  if (ka.length !== kb.length) { miss.n++; return; }
-  ka.forEach((c, i) => (c.nodeType === kb[i].nodeType ? syncNode(c, kb[i], miss) : miss.n++));
+  // los hijos se emparejan en orden por etiqueta, id y primera clase; lo que sobre de un lado (algo que agregó
+  // un script o una extensión) se salta sin perder el resto
+  const kb = kids(b);
+  let j = 0;
+  for (const c of kids(a)) {
+    let k = j;
+    while (k < kb.length && key(kb[k]) !== key(c)) k++;
+    if (k === kb.length) { miss.n++; continue; }
+    syncNode(c, kb[k], miss);
+    j = k + 1;
+  }
 }
 function swapLanguage(doc: Document, href: string) {
   const miss = { n: 0 };
   syncNode(document.body, doc.body, miss);
+  // si el título no quedó igual al de la otra página, algo no se pudo copiar: se abre la otra página (catch)
+  const h1 = (d: Document) => d.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim();
+  if (h1(document) !== h1(doc)) throw new Error('no se pudieron copiar los textos');
   root.lang = doc.documentElement.lang;
   document.title = doc.title;
   for (const sel of ['meta[name="description"]', 'meta[property="og:title"]', 'meta[property="og:description"]', 'meta[property="og:url"]', 'meta[property="og:locale"]', 'link[rel="canonical"]']) {
@@ -50,7 +66,7 @@ function swapLanguage(doc: Document, href: string) {
   }
   history.replaceState(history.state, '', href + location.hash);
   document.dispatchEvent(new CustomEvent<Document>('lang:change', { detail: doc }));
-  if (miss.n) console.info('[Hyro] idioma: partes que no se compararon', miss.n);
+  if (miss.n) console.info('[Hyro] idioma: partes sin pareja (se dejaron como estaban)', miss.n);
 }
 
 /* ---------- Navegación: barra al bajar, menú móvil, tema e idioma ---------- */
@@ -140,15 +156,32 @@ function stage() {
   }, 6000);
 }
 
-/* ---------- Gráficas: el salto desde la búsqueda ---------- */
+/* ---------- Gráficas: el salto desde la búsqueda ----------
+   Las filas pasan solas (animación CSS que corre la fila la mitad: una copia). Para mostrar una gráfica se lleva
+   su fila al punto en que ella queda al centro, se detiene un momento y se marca. */
 function gallery() {
-  const cards = $$('#gallery .gx-card');
-  // lleva a la tarjeta y la marca un momento
+  const box = $('#gallery')!;
+  let resume = 0;
   document.addEventListener('gallery:go', (e) => {
-    const c = cards[(e as CustomEvent<number>).detail];
-    c.scrollIntoView({ block: 'center' });
-    c.classList.add('is-flash');
-    setTimeout(() => c.classList.toggle('is-flash', false), 1600);
+    const tile = $<HTMLElement>(`.gl-tile[data-i="${(e as CustomEvent<number>).detail}"]`, box);
+    if (!tile) return;
+    const row = tile.closest<HTMLElement>('.gl-row')!, track = $<HTMLElement>('.gl-track', row)!;
+    row.scrollIntoView({ block: 'center' });
+    const anim = track.getAnimations()[0];
+    if (anim) {
+      const copy = track.scrollWidth / 2, D = Number(anim.effect?.getTiming().duration) || 0;
+      // cuánto hay que correr la fila (en una copia) para que la gráfica quede al centro de la pantalla
+      const shift = tile.offsetLeft + tile.offsetWidth / 2 - row.clientWidth / 2;
+      const p = (((shift / copy) % 1) + 1) % 1;
+      anim.currentTime = (row.classList.contains('gl-rev') ? 1 - p : p) * D;
+      anim.pause();
+      clearTimeout(resume);
+      resume = window.setTimeout(() => anim.play(), 3200);
+    } else {
+      row.scrollTo({ left: tile.offsetLeft - (row.clientWidth - tile.offsetWidth) / 2 });
+    }
+    tile.classList.add('is-flash');
+    setTimeout(() => tile.classList.remove('is-flash'), 1600);
   });
 }
 
@@ -272,6 +305,9 @@ function buy() {
   fetchPlans().then((next) => {
     if (!next.length || JSON.stringify(next) === JSON.stringify(plans)) return;
     plans = next;
+    // la cinta de arriba dice «desde» el plan más barato
+    const from = Math.min(...next.map((p) => p.price));
+    $$('.js-from').forEach((e) => { e.textContent = Number.isInteger(from) ? String(from) : from.toFixed(2); });
     buildPlans();
     render();
   }).catch((e) => console.warn('[Hyro] precios', e.message));
@@ -312,13 +348,13 @@ function reviews() {
     }
     fig.append(stars);
     fig.insertAdjacentHTML('beforeend',
-      `<blockquote class="rv-q">“${esc(r.text)}”</blockquote><figcaption class="rv-who"><span class="rv-av">${r.avatarUrl ? `<img src="${esc(r.avatarUrl)}" alt="" width="38" height="38" loading="lazy">` : esc(initials(r.name))}</span><span><b>${esc(r.name || box.dataset.anon!)}</b><small>${esc(box.dataset.verified!)}</small></span></figcaption>`);
+      `<blockquote class="rv-q">“${esc(r.text)}”</blockquote><figcaption class="rv-who"><span class="rv-av">${r.avatarUrl ? `<img src="${esc(r.avatarUrl)}" alt="" width="40" height="40" loading="lazy">` : esc(initials(r.name))}</span><span><b>${esc(r.name || box.dataset.anon!)}</b><small>${esc(box.dataset.verified!)}</small></span></figcaption>`);
     return fig;
   };
   let shown: Review[] | null = null; // las que trajo Supabase (para repintarlas si cambia el idioma)
   const paint = (list: Review[]) => {
     shown = list;
-    if (!list.length) { box.innerHTML = `<p class="rv-empty">${esc(box.dataset.empty!)}</p>`; return; }
+    if (!list.length) { box.innerHTML = `<p class="rv rv-empty">${esc(box.dataset.empty!)}</p>`; return; }
     box.replaceChildren(...list.map(card));
   };
   fetchReviews().then(paint).catch((e) => console.warn('[Hyro] reseñas', e.message));
