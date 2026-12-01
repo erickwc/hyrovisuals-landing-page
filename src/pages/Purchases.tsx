@@ -1,234 +1,268 @@
-import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useOutletContext } from "react-router-dom";
-import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "motion/react";
 import { usePrefs } from "../lib/prefs";
-import { asset } from "../lib/asset";
 import { fetchPurchases, orderNumber, type Purchase } from "../lib/account-data";
 import type { AccountContext } from "../lib/useSession";
 import type { PlanId } from "../data/content";
 import { Button } from "../components/Button";
 import { downloadInvoicePdf } from "../lib/invoice-pdf";
-import { AnimateIcon } from "../components/animate-ui/icons/icon";
-import { ArrowDown01 } from "../components/animate-ui/icons/hugeicons/arrow-down-01";
-import { Download01 } from "../components/animate-ui/icons/hugeicons/download-01";
-import { UserRound } from "../components/animate-ui/icons/hugeicons/user-round";
-import { CreditCard } from "../components/animate-ui/icons/hugeicons/credit-card";
-import { ClipboardList } from "../components/animate-ui/icons/hugeicons/clipboard-list";
 
 type Status = "loading" | "ready" | "empty" | "error";
 
-/* Historial de compras: cada compra es un tablero; la cabecera (foto, nombre, estado, monto y factura) lo despliega
-   con el cliente, el pago y el resumen. La factura se descarga directo como PDF con forma de ticket. */
+function moveReceipt(ticket: HTMLElement, layout: DOMRect, from: DOMRect, to: DOMRect, fill: FillMode = "none") {
+  const frame = (rect: DOMRect) => ({
+    transformOrigin: "top left",
+    transform: `translate(${rect.left - layout.left}px, ${rect.top - layout.top}px) scale(${rect.width / layout.width}, ${rect.height / layout.height})`,
+  });
+  return ticket.animate([frame(from), frame(to)], {
+    duration: 420,
+    easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+    fill,
+  });
+}
+
+function ReceiptBarcode({ number }: { number: string }) {
+  const [bits, setBits] = useState("");
+  useEffect(() => {
+    let active = true;
+    import("jsbarcode").then(({ default: encode }) => {
+      const output: { encodings?: { data: string }[] } = {};
+      encode(output, number, { format: "CODE128" });
+      if (active) setBits(output.encodings?.map(({ data }) => data).join("") ?? "");
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [number]);
+
+  if (!bits) return null;
+  const bars = Array.from(bits, (bit, index) => bit === "1" ? "M" + index + " 0h1v24h-1z" : "").join("");
+  return (
+    <svg className="receipt__barcode" aria-hidden="true" viewBox={"0 0 " + bits.length + " 24"} preserveAspectRatio="none">
+      <path fill="currentColor" d={bars} />
+    </svg>
+  );
+}
+
 export function Purchases() {
   const { c, lang } = usePrefs();
   const t = c.dashboard.purchases;
   const account = useOutletContext<AccountContext>();
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [status, setStatus] = useState<Status>("loading");
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [generating, setGenerating] = useState<Purchase | null>(null);
+  const [selectedPurchase, setSelectedPurchase] = useState<Purchase | null>(null);
+  const [generating, setGenerating] = useState(false);
   const [invoiceError, setInvoiceError] = useState<string | null>(null);
-  const [brokenPhotos, setBrokenPhotos] = useState<Set<string>>(() => new Set());
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const ticketRef = useRef<HTMLDivElement>(null);
+  const originRef = useRef<DOMRect | null>(null);
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const closingRef = useRef(false);
+  const reduceMotion = useReducedMotion();
 
   const load = useCallback(() => {
     setStatus("loading");
     fetchPurchases()
       .then((list) => {
         setPurchases(list);
-        setOpenId(list[0]?.id ?? null);
         setStatus(list.length > 0 ? "ready" : "empty");
       })
       .catch(() => setStatus("error"));
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
 
-  const statusLabel = { paid: t.statusPaid, pending: t.statusPending, refunded: t.statusRefunded, failed: t.statusFailed };
   const formatDate = (iso: string) => new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(iso));
   const formatTime = (iso: string) => new Intl.DateTimeFormat(lang, { timeStyle: "short" }).format(new Date(iso));
   const formatAmount = (amount: number, currency: string) => new Intl.NumberFormat(lang, { style: "currency", currency }).format(amount);
   const planName = (planId: string) => c.buy.plans[planId as PlanId]?.name ?? planId;
-  const methodName = (purchase: Purchase) =>
-    purchase.provider ? purchase.provider.charAt(0).toUpperCase() + purchase.provider.slice(1) : purchase.amount === 0 ? t.methodCoupon : t.methodNone;
+  const methodName = (purchase: Purchase) => {
+    const provider = purchase.provider;
+    if (provider === "paypal") return "PayPal";
+    if (provider === "paypal_sandbox") return lang === "en" ? "PayPal (test)" : "PayPal (prueba)";
+    if (provider) return provider.charAt(0).toUpperCase() + provider.slice(1);
+    return purchase.amount === 0 ? t.methodCoupon : t.methodNone;
+  };
 
-  const onInvoice = (e: MouseEvent, purchase: Purchase) => {
-    e.stopPropagation();
+  const openReceipt = (event: MouseEvent<HTMLButtonElement>, purchase: Purchase) => {
+    const dialog = dialogRef.current;
+    if (!dialog || dialog.open) return;
+    openerRef.current = event.currentTarget;
+    originRef.current = event.currentTarget.getBoundingClientRect();
+    setSelectedPurchase(purchase);
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  };
+
+  const onDialogClose = () => {
+    closingRef.current = false;
+    originRef.current = null;
+    setSelectedPurchase(null);
+    openerRef.current?.focus({ preventScroll: true });
+    openerRef.current = null;
+  };
+
+  const closeReceipt = () => {
+    const dialog = dialogRef.current;
+    const ticket = ticketRef.current;
+    const thumbnail = openerRef.current;
+    if (!dialog?.open || closingRef.current) return;
+    if (reduceMotion || !ticket || !thumbnail?.isConnected) {
+      dialog.close();
+      return;
+    }
+
+    const from = ticket.getBoundingClientRect();
+    ticket.getAnimations().forEach((animation) => animation.cancel());
+    const layout = ticket.getBoundingClientRect();
+    const to = thumbnail.getBoundingClientRect();
+    if (!layout.width || !layout.height || !to.width || !to.height) {
+      dialog.close();
+      return;
+    }
+
+    closingRef.current = true;
+    const finish = () => { if (dialog.isConnected && dialog.open) dialog.close(); };
+    void moveReceipt(ticket, layout, from, to, "forwards").finished.then(finish, finish);
+  };
+
+  useLayoutEffect(() => {
+    const ticket = ticketRef.current;
+    const origin = originRef.current;
+    if (!selectedPurchase || !ticket || !origin || reduceMotion) return;
+
+    const destination = ticket.getBoundingClientRect();
+    if (!destination.width || !destination.height) return;
+    const animation = moveReceipt(ticket, destination, origin, destination);
+    return () => animation.cancel();
+  }, [selectedPurchase, reduceMotion]);
+
+  const onInvoice = (purchase: Purchase) => {
     if (purchase.invoiceUrl) {
       window.open(purchase.invoiceUrl, "_blank", "noopener");
       return;
     }
     setInvoiceError(null);
-    setGenerating(purchase);
+    setGenerating(true);
     downloadInvoicePdf({ purchase, customer: { name: account.name, email: account.email }, planName: planName(purchase.planId), methodName: methodName(purchase), t, lang })
       .catch(() => setInvoiceError(purchase.id))
-      .finally(() => setGenerating(null));
+      .finally(() => setGenerating(false));
   };
 
-  const row = (label: string, value: string, className = "purch-dl__row") => (
+  const field = (label: string, value: string, className = "") => (
     <div className={className}>
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>
   );
 
+  const receipt = (purchase: Purchase, expanded: boolean, action?: ReactNode) => {
+    const number = orderNumber(purchase);
+    const plan = t.planLabel(planName(purchase.planId));
+    const date = formatDate(purchase.date);
+    const total = formatAmount(purchase.amount, purchase.currency);
+    const coveredByCoupon = purchase.status === "paid" && purchase.amount === 0 && (purchase.discount > 0 || !!purchase.couponCode);
+    return (
+      <article className="receipt" aria-hidden={expanded ? undefined : true}>
+        <div className="receipt__pad">
+          <div className="receipt__eyebrow"><span>{t.invoiceTitle}</span><strong>HV-{number}</strong></div>
+          <div className="receipt__heading">
+            <h2 className="receipt__product">{purchase.productName || "Hyro Visuals"}</h2>
+            {coveredByCoupon && <span className="receipt__stamp">{t.statusFree} · {t.methodCoupon}</span>}
+          </div>
+          <p className="receipt__plan">{plan}</p>
+        </div>
+        <div className="receipt__tear" aria-hidden="true" />
+        <div className="receipt__pad">
+          <dl className="receipt__facts">
+            {field(t.dateLabel, date)}
+            {field(t.timeLabel, formatTime(purchase.date))}
+            {field(t.methodLabel, methodName(purchase))}
+            {expanded && purchase.reference && field(t.referenceLabel, purchase.reference, "receipt__reference")}
+          </dl>
+          <dl className="receipt__items">
+            {field(plan, formatAmount(purchase.amount + purchase.discount, purchase.currency))}
+            {purchase.discount > 0 && field(
+              purchase.couponCode ? t.couponLabel(purchase.couponCode) : t.discountLabel,
+              "−" + formatAmount(purchase.discount, purchase.currency),
+              "receipt__discount",
+            )}
+            {field(purchase.status === "paid" ? t.totalLabel : t.invoiceAmount, total, "receipt__total")}
+          </dl>
+          {action}
+          <footer className="receipt__footer">
+            <div>
+              <ReceiptBarcode number={number} />
+              <span className="receipt__number">HV-{number}</span>
+            </div>
+            {expanded && (
+              <p><span>{t.customer}</span><strong>{account.name || account.email}</strong>{account.name && account.email}</p>
+            )}
+          </footer>
+        </div>
+      </article>
+    );
+  };
+
   return (
     <div className="dash__section">
       <div className="dash__head">
-        <p className="up dash__eyebrow">{t.eyebrow}</p>
         <h1 className="dash__title">{t.title}</h1>
         <p className="sub dash__sub">{t.subtitle}</p>
       </div>
 
       {status === "loading" && (
-        <div className="purch-list">
-          {[0, 1].map((i) => (
-            <div key={i} className="purch purch--skel" aria-hidden="true">
-              <div className="purch__head">
-                <div className="purch__info">
-                  <div className="skel-line" style={{ width: 140 }} />
-                  <div className="skel-line" style={{ width: 90 }} />
-                </div>
-                <div className="skel-line" style={{ width: 70 }} />
-              </div>
+        <div className="receipt-shelf" role="status" aria-label={t.loading}>
+          {[0, 1, 2].map((i) => <div key={i} className="receipt receipt--skeleton skel-block" aria-hidden="true" />)}
+        </div>
+      )}
+      {status === "error" && (
+        <div className="dash-state">
+          <p>{t.error}</p>
+          <Button variant="ghost" size="sm" onClick={load}>{t.retry}</Button>
+        </div>
+      )}
+      {status === "empty" && <div className="dash-state"><p className="dash-state__title">{t.empty}</p></div>}
+      {status === "ready" && (
+        <div className="receipt-shelf">
+          {purchases.map((purchase) => (
+            <div key={purchase.id} className="receipt-thumb" data-selected={selectedPurchase?.id === purchase.id || undefined}>
+              {receipt(purchase, false)}
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-label={[t.viewInvoice, purchase.productName || "Hyro Visuals", formatDate(purchase.date), "#" + orderNumber(purchase)].join(" · ")}
+                onClick={(event) => openReceipt(event, purchase)}
+              />
             </div>
           ))}
         </div>
       )}
 
-      {status === "error" && (
-        <div className="dash-state">
-          <p>{t.error}</p>
-          <Button variant="ghost" size="sm" onClick={load}>
-            {t.retry}
-          </Button>
-        </div>
-      )}
-
-      {status === "empty" && (
-        <div className="dash-state">
-          <p>{t.empty}</p>
-        </div>
-      )}
-
-      {status === "ready" && (
-        <div className="purch-list">
-          {purchases.map((purchase) => {
-            const open = openId === purchase.id;
-            const detailsId = `purch-${purchase.id}`;
-            const toggle = () => setOpenId(open ? null : purchase.id);
-            const isGenerating = generating?.id === purchase.id;
-            return (
-              <article key={purchase.id} className="purch" data-open={open}>
-                {/* toda la cabecera abre y cierra; el botón de la flecha es el control accesible */}
-                <div className="purch__head" onClick={toggle}>
-                  {purchase.productImage && !brokenPhotos.has(purchase.id) && (
-                    <img
-                      className="purch__photo"
-                      src={asset(purchase.productImage)}
-                      alt=""
-                      decoding="async"
-                      onError={() => setBrokenPhotos((cur) => new Set(cur).add(purchase.id))}
-                    />
-                  )}
-                  <span className="purch__info">
-                    <span className="purch__name">{purchase.productName}</span>
-                    <span className="purch__meta">
-                      {t.planLabel(planName(purchase.planId))} · {formatDate(purchase.date)}
-                    </span>
-                  </span>
-                  <span className="status-badge" data-status={purchase.status}>
-                    {purchase.status === "paid" && purchase.amount === 0 ? t.statusFree : statusLabel[purchase.status]}
-                  </span>
-                  <span className="purch__amount">{formatAmount(purchase.amount, purchase.currency)}</span>
-                  <Button variant="ghost" size="sm" onClick={(e) => onInvoice(e, purchase)} loading={isGenerating}>
-                    {!isGenerating && <Download01 size={15} />}
-                    {isGenerating ? t.preparing : t.downloadInvoice}
-                  </Button>
-                  <AnimateIcon animateOnHover asChild>
-                    <button
-                      type="button"
-                      className="purch__toggle"
-                      aria-expanded={open}
-                      aria-controls={detailsId}
-                      aria-label={t.toggleDetails}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggle();
-                      }}
-                    >
-                      <ArrowDown01 size={16} />
-                    </button>
-                  </AnimateIcon>
-                </div>
-
-                {invoiceError === purchase.id && (
-                  <p className="auth__msg purch__error" data-tone="error" role="alert">
-                    {t.invoiceError}
-                  </p>
-                )}
-
-                <AnimatePresence initial={false}>
-                  {open && (
-                    <motion.div
-                      key="details"
-                      id={detailsId}
-                      className="purch__details"
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.26, ease: [0.2, 0.8, 0.2, 1] }}
-                    >
-                      <div className="purch__grid">
-                        <section className="purch__block">
-                          <h3 className="lib-product__title purch__title acct-label">
-                            <UserRound size={15} aria-hidden="true" />
-                            {t.customer}
-                          </h3>
-                          <dl className="purch-dl">
-                            {row(t.nameLabel, account.name || "—")}
-                            {row(t.emailLabel, account.email)}
-                          </dl>
-                        </section>
-                        <section className="purch__block">
-                          <h3 className="lib-product__title purch__title acct-label">
-                            <CreditCard size={15} aria-hidden="true" />
-                            {t.payment}
-                          </h3>
-                          <dl className="purch-dl">
-                            {row(t.order, `#${orderNumber(purchase)}`)}
-                            {row(t.methodLabel, methodName(purchase))}
-                            {row(t.dateLabel, formatDate(purchase.date))}
-                            {row(t.timeLabel, formatTime(purchase.date))}
-                            {purchase.reference && row(t.referenceLabel, purchase.reference)}
-                          </dl>
-                        </section>
-                        <section className="purch__block">
-                          <h3 className="lib-product__title purch__title acct-label">
-                            <ClipboardList size={15} aria-hidden="true" />
-                            {t.summary}
-                          </h3>
-                          <dl className="purch-dl">
-                            {row(t.planLabel(planName(purchase.planId)), formatAmount(purchase.amount + purchase.discount, purchase.currency))}
-                            {purchase.discount > 0 &&
-                              row(
-                                purchase.couponCode ? t.couponLabel(purchase.couponCode) : t.discountLabel,
-                                `−${formatAmount(purchase.discount, purchase.currency)}`,
-                              )}
-                            {row(t.totalLabel, formatAmount(purchase.amount, purchase.currency), "purch-dl__row purch-dl__total")}
-                          </dl>
-                        </section>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </article>
-            );
-          })}
-        </div>
-      )}
-
+      <dialog
+        ref={dialogRef}
+        className="receipt-viewer"
+        aria-label={t.invoiceTitle}
+        onClose={onDialogClose}
+        onCancel={(event) => { event.preventDefault(); closeReceipt(); }}
+        onClick={(event) => { if (event.target === event.currentTarget) closeReceipt(); }}
+      >
+        {selectedPurchase && (
+          <div
+            key={selectedPurchase.id}
+            ref={ticketRef}
+            className="receipt-viewer__ticket"
+          >
+            {receipt(selectedPurchase, true, (
+              <>
+                <Button className="receipt__download" loading={generating} onClick={() => onInvoice(selectedPurchase)}>
+                  {generating ? t.preparing : t.downloadInvoice}
+                </Button>
+                {invoiceError === selectedPurchase.id && <p className="receipt__error" role="alert">{t.invoiceError}</p>}
+              </>
+            ))}
+          </div>
+        )}
+      </dialog>
     </div>
   );
 }

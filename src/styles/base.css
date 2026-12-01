@@ -10,6 +10,8 @@
   --btn-text: #0a0a0a;
   --red: #ff2a3d;
   --red-soft: rgba(255, 42, 61, 0.13);
+  --card: #121212;
+  --card-2: #191919;
   color-scheme: dark;
 }
 
@@ -24,6 +26,8 @@
   --btn-text: #f4f2ef;
   --red: #d70a20;
   --red-soft: rgba(215, 10, 32, 0.09);
+  --card: #ffffff;
+  --card-2: #f1efeb;
   color-scheme: light;
 }
 
@@ -311,6 +315,17 @@ main > section:nth-of-type(n + 4) {
 }
 .btn.ghost:hover {
   border-color: var(--text);
+}
+/* relleno gris suave y texto del tema (parte del fantasma, sin contorno) */
+:root .btn.ghost.soft {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 5%, var(--card));
+  transition: background-color 0.2s;
+}
+:root .btn.ghost.soft:hover:not(:disabled),
+:root .btn.ghost.soft.is-loading {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 10%, var(--card));
 }
 .btn .arrow {
   transition: transform 0.3s var(--ease);

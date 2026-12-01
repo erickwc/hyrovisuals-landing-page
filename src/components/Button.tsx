@@ -3,7 +3,8 @@ import { Link, type LinkProps } from "react-router-dom";
 import { Arrow } from "./ui";
 
 type Common = {
-  variant?: "solid" | "ghost";
+  /** `soft`: relleno gris suave con texto claro, para acciones que no deben llamar la atención. */
+  variant?: "solid" | "ghost" | "soft";
   size?: "sm" | "md" | "lg";
   /** Flecha a la derecha del texto. */
   arrow?: boolean;
@@ -22,7 +23,7 @@ type AsButton = Common & { href?: undefined; to?: undefined } & Omit<ButtonHTMLA
    y el fondo base vive dentro del mismo recorte para que no asome borde blanco al hacer hover. */
 export function Button(props: AsLink | AsRoute | AsButton) {
   const { variant = "solid", size = "md", arrow, loading, className, children, ...rest } = props;
-  const cls = ["btn", variant === "ghost" && "ghost", size !== "md" && size, loading && "is-loading", className].filter(Boolean).join(" ");
+  const cls = ["btn", variant !== "solid" && "ghost", variant === "soft" && "soft", size !== "md" && size, loading && "is-loading", className].filter(Boolean).join(" ");
   const inner = (
     <>
       {variant === "solid" && (

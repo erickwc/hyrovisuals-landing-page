@@ -748,184 +748,282 @@
   border-color: var(--muted);
 }
 
-/* compras: un tablero por compra, igual que los de la biblioteca; al abrirlo, cliente | pago | resumen,
-   cada uno con una línea entre el título y cada dato que llega de borde a borde de su columna */
-.purch-list {
+/* ---------- compras: tickets ---------- */
+.receipt-shelf {
   display: grid;
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  align-items: start;
+  gap: 32px 26px;
 }
-.purch {
+.receipt-shelf:has(+ .receipt-viewer[open]) .receipt-thumb[data-selected] {
+  visibility: hidden;
+}
+.receipt-thumb {
+  position: relative;
   min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  container-type: inline-size;
+  transform: rotate(var(--receipt-tilt, -1.2deg));
+  transition: transform 0.25s var(--ease);
 }
-.purch__head {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px;
-  cursor: pointer;
+.receipt-thumb:nth-child(3n + 2) { --receipt-tilt: 0.8deg; }
+.receipt-thumb:nth-child(3n) { --receipt-tilt: -0.5deg; }
+.receipt-thumb:is(:hover, :focus-within) {
+  z-index: 1;
+  transform: translateY(-5px) rotate(0);
 }
-.purch--skel .purch__head {
-  cursor: default;
+.receipt-thumb > button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
 }
-.purch__photo {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  object-fit: contain;
+.receipt-thumb > button:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 4px;
 }
-.purch__info {
-  flex: 1;
-  display: grid;
-  gap: 4px;
+.receipt {
+  --receipt-paper: #ece9e2;
+  --receipt-ink: #141311;
+  --receipt-muted: #625d54;
+  --receipt-rule: #c5bfb5;
+  --receipt-pad: clamp(17px, 6.1cqi, 28px);
+  position: relative;
   min-width: 0;
+  color: var(--receipt-ink);
+  mask:
+    radial-gradient(circle at 7px 0, transparent 4px, #000 4.5px) top / 14px 51% repeat-x,
+    radial-gradient(circle at 7px 100%, transparent 4px, #000 4.5px) bottom / 14px 51% repeat-x;
 }
-.purch__name {
-  font: 700 14px/1.2 var(--body);
+.receipt--skeleton {
+  min-height: 350px;
+  background: var(--receipt-paper);
+}
+.receipt__pad {
+  padding: var(--receipt-pad);
+  background: var(--receipt-paper);
+}
+.receipt__pad:first-child {
+  mask:
+    radial-gradient(circle at left bottom, transparent 8px, #000 8.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at right bottom, transparent 8px, #000 8.5px) right / 51% 100% no-repeat;
+}
+.receipt__pad:last-child {
+  mask:
+    radial-gradient(circle at left top, transparent 8px, #000 8.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at right top, transparent 8px, #000 8.5px) right / 51% 100% no-repeat;
+}
+.receipt__eyebrow,
+.receipt__plan,
+.receipt__facts dt,
+.receipt__total dt,
+.receipt__number {
+  font-size: 0.7em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.purch__meta {
-  color: var(--muted);
-  font-size: 11px;
-}
-.purch__amount {
-  font: 700 14px var(--body);
-  white-space: nowrap;
-}
-.purch__toggle {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-  transition: color 0.15s, background-color 0.15s;
-}
-.purch__head:hover .purch__toggle {
-  color: var(--text);
-}
-.purch__toggle:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 1px;
-}
-.purch__toggle svg {
-  transition: transform 0.2s var(--ease);
-}
-.purch[data-open="true"] .purch__toggle svg {
-  transform: rotate(180deg);
-}
-.purch__error {
-  padding: 0 16px 12px;
-  text-align: left;
-}
-.purch__details {
-  overflow: hidden;
-}
-.purch__grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--line);
-}
-.purch__grid > * + * {
-  border-left: 1px solid var(--line);
-}
-.purch__block {
-  min-width: 0;
-  /* sin el relleno que base.css da a todo <section> */
-  padding: 0;
-}
-.purch__title {
-  padding: 12px 16px;
-}
-.purch-dl {
-  margin: 0;
-}
-.purch-dl__row {
+.receipt__eyebrow {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--line);
-  font-size: 12px;
+  gap: 10px;
+  color: var(--receipt-muted);
 }
-.purch-dl__row dt {
-  flex: none;
-  color: var(--muted);
+.receipt__eyebrow strong { color: var(--receipt-ink); }
+.receipt__heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
 }
-.purch-dl__row dd {
-  min-width: 0;
+.receipt__product {
+  max-width: 8.5em;
+  margin: 15px 0 12px;
+  padding: 0;
+  color: var(--receipt-ink);
+  font: 700 clamp(23px, 9.4cqi, 43px) / 0.98 var(--brand);
+  overflow-wrap: anywhere;
+}
+.receipt__stamp {
+  align-self: start;
+  margin-top: 15px;
+  padding: 5px 7px;
+  border-radius: 4px;
+  background: var(--red);
+  color: #fff;
+  font-size: clamp(8px, 2.6cqi, 10px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: rotate(-6deg);
+}
+.receipt__plan::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-inline-end: 7px;
+  background: var(--red);
+  vertical-align: 0.12em;
+}
+.receipt__tear {
+  position: relative;
+  z-index: 1;
+}
+.receipt__tear::after {
+  content: "";
+  position: absolute;
+  inset: -1px 10px auto;
+  border-top: 2px dashed var(--receipt-rule);
+}
+.receipt__facts,
+.receipt__items {
   margin: 0;
-  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.receipt__facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--receipt-rule);
+}
+.receipt__facts dd,
+.receipt__items dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.receipt__facts dt {
+  margin-bottom: 4px;
+  color: var(--receipt-muted);
+}
+.receipt__facts dd { font-weight: 700; }
+.receipt__reference { grid-column: 1 / -1; }
+.receipt__items {
+  display: grid;
+  gap: 5px;
+  padding-top: 14px;
+}
+.receipt__items > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.receipt__items dt {
+  min-width: 0;
+  color: var(--receipt-muted);
+  overflow-wrap: anywhere;
+}
+.receipt__items dd { text-align: right; }
+.receipt__discount dd {
+  color: #b71e35;
+  font-weight: 700;
+}
+.receipt__items .receipt__total {
+  align-items: end;
+  margin-top: 9px;
+}
+.receipt__total dd {
+  font: 700 clamp(17px, 6cqi, 32px) / 1.1 var(--brand);
+  letter-spacing: -0.02em;
+}
+.receipt__footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 14px;
+  margin-top: 16px;
+}
+.receipt__barcode {
+  display: block;
+  width: 100%;
+  height: 26px;
+}
+.receipt__number {
+  display: block;
+  margin-top: 4px;
+  color: var(--receipt-muted);
+  overflow-wrap: anywhere;
+}
+.receipt__footer p {
+  color: var(--receipt-muted);
+  font-size: 0.78em;
   text-align: right;
   overflow-wrap: anywhere;
 }
-.purch-dl__total {
-  font-weight: 700;
+.receipt__footer p strong {
+  display: block;
+  color: var(--receipt-ink);
 }
-.purch-dl__total dt {
-  color: var(--text);
-}
-.purch .btn.ghost {
-  flex: none;
-  gap: 8px;
-  color: var(--muted);
-  font: 500 12px var(--body);
-  text-transform: none;
-  letter-spacing: 0;
-  transition: border-color 0.2s, color 0.2s;
-}
-.purch .btn.ghost:hover,
-.purch .btn.ghost.is-loading {
-  color: var(--text);
-}
-.purch .btn.ghost .btn__label {
-  gap: 8px;
-}
-/* estado de la compra: misma píldora que «Compra verificada»; pagado en azul intenso */
-.status-badge {
-  flex: none;
-  height: 22px;
-  padding: 0 9px;
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--muted);
-  font: 600 11px var(--body);
-  text-transform: none;
-  letter-spacing: 0;
-}
-.status-badge[data-status="paid"] {
-  border-color: #1f6feb;
-  background: #1f6feb;
-  color: #fff;
-}
-.status-badge[data-status="failed"] {
-  color: var(--red);
-}
+.receipt-thumb .receipt { font-size: clamp(11px, 3.8cqi, 14px); }
 
-/* mi cuenta */
-.avatar-row {
+html:has(.receipt-viewer) { scrollbar-gutter: stable; }
+html:has(.receipt-viewer[open]) { overflow: hidden; }
+.receipt-viewer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 48px 24px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.receipt-viewer[open] {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  flex-direction: column;
+}
+.receipt-viewer::backdrop { background: rgb(0 0 0 / 50%); }
+.receipt-viewer__ticket {
+  flex: none;
+  width: min(450px, 100%);
+  margin: auto;
+  container-type: inline-size;
+}
+.receipt-viewer__ticket .receipt__footer {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.receipt-viewer__ticket .receipt__barcode { height: 36px; }
+.receipt-viewer .receipt__download.btn:not(.ghost) {
+  --on-red: #fff;
+  color: #fff;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 20px;
+}
+.receipt__download .btn__bg { background: #141311; }
+.receipt__error {
+  margin-top: 10px;
+  color: #b71e35;
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .receipt-thumb { transition: none; }
+  .receipt-thumb:is(:hover, :focus-within) { transform: rotate(var(--receipt-tilt, -1.2deg)); }
+}
+/* Mi cuenta */
+.acct-page {
+  --acct-row-inset: clamp(18px, 2vw, 24px);
+  gap: clamp(30px, 4vw, 44px);
+}
+.acct-me {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
 }
 .avatar-preview {
-  flex: none;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
+  display: grid;
+  width: clamp(84px, 8vw, 104px);
+  aspect-ratio: 1;
+  place-items: center;
   overflow: hidden;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  border-radius: 50%;
+  background: var(--card-2);
   color: var(--muted);
 }
 .avatar-preview img {
@@ -933,75 +1031,203 @@
   height: 100%;
   object-fit: cover;
 }
-.avatar-row__controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.avatar-row__controls label.ic {
-  cursor: pointer;
-}
-
-/* tablero de Mi cuenta: usa el de la biblioteca (.lib-product) con controles compactos */
-.acct-board .lib-product__block {
-  gap: 12px;
-}
-.acct-board label.lib-product__title {
-  display: block;
-}
-.acct-board__photo {
-  margin-left: auto;
-  display: grid;
-  justify-items: end;
-  gap: 6px;
-}
-.acct-board__hint {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.45;
-}
-.acct-board__row {
-  display: flex;
-  gap: 8px;
-}
-.acct-board__row .acct-input {
-  flex: 1;
+.acct-me__info {
   min-width: 0;
+}
+.acct-me__name {
+  padding: 0;
+  font: 700 clamp(16px, 1.35vw, 20px) / 1.2 var(--body);
+  text-transform: uppercase;
+  word-spacing: normal;
+  overflow-wrap: anywhere;
+}
+.acct-me__meta {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.acct-me__actions,
+.acct-board__row,
+.acct-name-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.acct-me__actions {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.acct-group {
+  min-width: 0;
+}
+.acct-group__title {
+  margin: 0 0 12px 4px;
+  padding: 0;
+  color: var(--muted);
+  font: 500 12px / 1.3 var(--body);
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-transform: uppercase;
+}
+.acct-panel {
+  min-width: 0;
+  border-radius: 16px;
+  background: var(--card);
+}
+.acct-row {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px var(--acct-row-inset);
+  padding: 20px var(--acct-row-inset);
+}
+.acct-row__icon {
+  color: var(--muted);
+}
+.acct-row__copy {
+  min-width: 0;
+}
+.acct-row__title {
+  display: block;
+  margin: 0;
+  padding: 0;
+  font: 700 12px / 1.3 var(--body);
+  letter-spacing: 0.015em;
+  word-spacing: normal;
+  text-transform: uppercase;
+}
+.acct-board__hint,
+.acct-row__value {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.acct-row__value {
+  color: var(--text);
+}
+.acct-row__field {
+  grid-column: 2 / -1;
+  width: min(100%, 500px);
+  min-width: 0;
+}
+.acct-board__row,
+.acct-name-actions {
+  flex-wrap: wrap;
 }
 .acct-input {
   width: 100%;
-  height: 34px;
-  padding: 0 12px;
+  height: 46px;
+  padding: 0 18px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--bg);
   color: var(--text);
-  font: 500 12px var(--body);
+  font: 500 14px var(--body);
   transition: border-color 0.2s;
 }
-.acct-input::placeholder {
-  color: var(--muted);
-}
+.acct-input::placeholder { color: var(--muted); }
 .acct-input:focus {
   outline: none;
   border-color: var(--muted);
 }
-.acct-input[readonly] {
-  color: var(--muted);
-  cursor: default;
+.acct-input[aria-invalid="true"] { border-color: var(--red); }
+.acct-board__row .acct-name-input {
+  flex: 1 1 170px;
+  min-width: 0;
+  height: 38px;
 }
-.acct-input[data-invalid="true"] {
-  border-color: var(--red);
+
+@media (max-width: 680px) {
+  .acct-row {
+    grid-template-columns: 19px minmax(0, 1fr);
+    row-gap: 12px;
+    padding-block: 18px;
+  }
+  .acct-row__icon {
+    align-self: start;
+    margin-top: 2px;
+  }
+  .acct-row > .btn,
+  .acct-row__action {
+    grid-column: 2;
+    justify-self: start;
+    max-width: 100%;
+  }
 }
-.acct-board__security {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+/* enlace dentro de un texto de ayuda (p. ej. «Política de privacidad»), sin subrayado */
+.acct-board__link {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
 }
-.acct-board__security > div {
+.acct-board__link:hover {
+  color: var(--red);
+}
+
+/* eliminar la cuenta: qué se borra, qué se guarda por ley y la confirmación escribiendo ELIMINAR */
+.acct-delete {
+  gap: 12px;
+}
+.acct-delete__label {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.acct-delete__list {
   display: grid;
-  gap: 6px;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 13px;
+  list-style: disc;
+}
+.acct-delete__list li::marker {
+  color: var(--red);
+}
+.acct-delete__kept {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.acct-delete__confirm {
+  margin-top: 4px;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.acct-delete__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* Eliminar cuenta */
+.acct-page .acct-panel--danger {
+  margin-top: 16px;
+}
+.acct-panel--danger :is(.acct-row__title, .acct-row__icon) {
+  color: var(--red);
+}
+.acct-delete__go:not(:disabled) .btn__fill,
+.acct-delete__go:not(:disabled) .btn__bg {
+  background: var(--red);
+}
+.acct-delete__go:not(:disabled) {
+  color: #fff;
+}
+
+:root :is(.acct-page, .acct-delete) .btn {
+  text-transform: none;
+  letter-spacing: 0.015em;
+}
+:root :is(.acct-page, .acct-delete) .btn.sm {
+  padding-inline: 16px;
 }
 
 @media (max-width: 720px) {
@@ -1031,172 +1257,4 @@
   .lib-product__review {
     flex-wrap: wrap;
   }
-  .acct-board .lib-product__head {
-    flex-wrap: wrap;
-  }
-  .acct-board__photo {
-    margin-left: 0;
-    width: 100%;
-    justify-items: start;
-  }
-  .acct-board__security {
-    flex-wrap: wrap;
-  }
-  .purch__head {
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .purch__info {
-    flex: 1 1 calc(100% - 96px);
-  }
-  .purch__amount {
-    margin-left: auto;
-  }
-  .purch .btn.ghost {
-    order: 5;
-    width: 100%;
-  }
-  .purch__grid {
-    grid-template-columns: 1fr;
-  }
-  .purch__grid > * + * {
-    border-left: 0;
-    border-top: 1px solid var(--line);
-  }
-}
-
-/* enlace dentro de un texto de ayuda (p. ej. «Política de privacidad»), sin subrayado */
-.acct-board__link {
-  color: var(--text);
-  font-weight: 600;
-  text-decoration: none;
-}
-.acct-board__link:hover {
-  color: var(--red);
-}
-
-/* eliminar la cuenta: qué se borra, qué se guarda por ley y la confirmación escribiendo ELIMINAR */
-.acct-delete {
-  gap: 12px;
-}
-.acct-delete__label {
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
-}
-.acct-delete__list {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding-left: 18px;
-  color: var(--muted);
-  font-size: 13px;
-  list-style: disc;
-}
-.acct-delete__list li::marker {
-  color: var(--red);
-}
-.acct-delete__kept {
-  color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.55;
-}
-.acct-delete__confirm {
-  margin-top: 4px;
-  color: var(--text);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.acct-delete__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-/* eliminar cuenta: título y botón en rojo, relleno rojo al pasar el cursor */
-.acct-danger__title {
-  color: var(--red);
-}
-.btn.ghost.acct-danger {
-  border-color: color-mix(in srgb, var(--red) 55%, transparent);
-  color: var(--red);
-}
-.btn.ghost.acct-danger:hover:not(:disabled) {
-  border-color: var(--red);
-  background: var(--red);
-  color: #fff;
-}
-.acct-delete__go:not(:disabled) .btn__fill,
-.acct-delete__go:not(:disabled) .btn__bg {
-  background: var(--red);
-}
-.acct-delete__go:not(:disabled) {
-  color: #fff;
-}
-
-/* icono de cada fila de ajustes (contraseña, tus datos, novedades, eliminar cuenta), suelto a la izquierda */
-.acct-row__icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  /* la misma separación a los dos lados: 16 px del borde (el relleno) y 16 px hasta el texto */
-  margin-right: 4px;
-  color: var(--text);
-}
-.acct-row__icon + div {
-  flex: 1;
-  min-width: 0;
-}
-.acct-row__icon--danger {
-  color: var(--red);
-}
-
-/* títulos con su icono delante: «Correo electrónico» y «Nombre», y Cliente / Pago / Resumen en Mis compras */
-.acct-board label.acct-label,
-.purch__title.acct-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* foto de perfil clicable: al pasar el cursor (o con el teclado) se oscurece y aparece el icono de subir */
-.avatar-edit {
-  position: relative;
-  flex: none;
-  border-radius: 50%;
-  cursor: pointer;
-}
-.avatar-edit__overlay {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.avatar-edit:hover .avatar-edit__overlay,
-.avatar-edit:focus-within .avatar-edit__overlay,
-.avatar-edit[aria-busy] .avatar-edit__overlay {
-  opacity: 1;
-}
-.avatar-edit:focus-within {
-  outline: 2px solid var(--red);
-  outline-offset: 3px;
-}
-/* «Quitar foto» como texto pequeño junto a la fecha */
-.acct-textbtn {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  cursor: pointer;
-  transition: color 0.15s;
-}
-.acct-textbtn:hover {
-  color: var(--text);
 }

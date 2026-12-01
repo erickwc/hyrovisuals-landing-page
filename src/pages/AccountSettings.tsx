@@ -1,15 +1,19 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { usePrefs } from "../lib/prefs";
 import { supabase } from "../lib/supabase";
 import type { AccountContext } from "../lib/useSession";
 import { Button } from "../components/Button";
 import { UserRound } from "../components/animate-ui/icons/hugeicons/user-round";
-import { Upload01 } from "../components/animate-ui/icons/hugeicons/upload-01";
-import { Delete02 } from "../components/animate-ui/icons/hugeicons/delete-02";
+import { Mail01 } from "../components/animate-ui/icons/hugeicons/mail-01";
 import { LockKeyhole } from "../components/animate-ui/icons/hugeicons/lock-keyhole";
 import { Download01 } from "../components/animate-ui/icons/hugeicons/download-01";
-import { Mail01 } from "../components/animate-ui/icons/hugeicons/mail-01";
+import { Megaphone } from "../components/animate-ui/icons/hugeicons/megaphone";
+import { Delete02 } from "../components/animate-ui/icons/hugeicons/delete-02";
+import { Upload01 } from "../components/animate-ui/icons/hugeicons/upload-01";
+import { Check } from "../components/animate-ui/icons/hugeicons/check";
+import { Cancel01 } from "../components/animate-ui/icons/hugeicons/cancel-01";
+import { PencilEdit02 } from "../components/animate-ui/icons/hugeicons/pencil-edit-02";
 import { Modal } from "../components/Modal";
 
 const AVATAR_TYPES = ["image/jpeg", "image/png"];
@@ -17,14 +21,17 @@ const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
 type Status = "idle" | "submitting" | "success";
 
-/* Datos de la cuenta en un tablero como el de la biblioteca: foto y nombre arriba; correo | nombre;
-   y la contraseña, que se cambia con un código enviado al correo (lleva a la página de restablecer). */
 export function AccountSettings() {
   const { c, lang } = usePrefs();
   const t = c.dashboard.account;
   const navigate = useNavigate();
   const { userId, email, createdAt, name: initialName, avatarUrl: initialAvatarUrl, updateProfile } = useOutletContext<AccountContext>();
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const nameEditActionRef = useRef<HTMLDivElement>(null);
+  const restoreNameFocus = useRef(false);
 
+  const [editingName, setEditingName] = useState(false);
   const [name, setName] = useState(initialName ?? "");
   const [savedName, setSavedName] = useState(initialName ?? "");
   const [nameError, setNameError] = useState<string | null>(null);
@@ -39,9 +46,31 @@ export function AccountSettings() {
 
   const createdLabel = new Intl.DateTimeFormat(lang, { dateStyle: "long" }).format(new Date(createdAt));
 
+  useEffect(() => {
+    if (editingName) {
+      nameInputRef.current?.focus();
+    } else if (restoreNameFocus.current) {
+      nameEditActionRef.current?.querySelector("button")?.focus();
+      restoreNameFocus.current = false;
+    }
+  }, [editingName]);
+
+  const beginNameEdit = () => {
+    setName(savedName);
+    setNameError(null);
+    setNameStatus("idle");
+    restoreNameFocus.current = true;
+    setEditingName(true);
+  };
+
+  const cancelNameEdit = () => {
+    setNameError(null);
+    setEditingName(false);
+  };
+
   const onSaveName = async (e: FormEvent) => {
     e.preventDefault();
-    if (nameStatus === "submitting") return;
+    if (!editingName || nameStatus === "submitting" || name.trim() === savedName) return;
 
     const trimmed = name.trim();
     if (!trimmed) {
@@ -57,6 +86,7 @@ export function AccountSettings() {
       updateProfile({ name: trimmed });
       setSavedName(trimmed);
       setNameStatus("success");
+      setEditingName(false);
     } catch {
       setNameStatus("idle");
       setNameError(t.errors.generic);
@@ -203,172 +233,177 @@ export function AccountSettings() {
   const nameChanged = name.trim() !== savedName;
 
   return (
-    <div className="dash__section">
-      <div className="dash__head">
-        <p className="up dash__eyebrow">{t.eyebrow}</p>
-        <h1 className="dash__title">{t.title}</h1>
+    <div className="dash__section acct-page">
+      <h1 className="sr-only">{t.title}</h1>
+
+      <div className="acct-me">
+        <span className="avatar-preview" aria-hidden="true">
+          {avatarUrl ? <img src={avatarUrl} alt="" /> : <UserRound size={28} />}
+        </span>
+        <div className="acct-me__info">
+          <h2 className="acct-me__name">{savedName || email}</h2>
+          <p className="acct-me__meta">{t.createdOn(createdLabel)}</p>
+          {avatarError && <p className="field__error" role="alert">{avatarError}</p>}
+        </div>
+        <div className="acct-me__actions">
+          <input ref={avatarInputRef} type="file" hidden accept="image/png,image/jpeg" onChange={onAvatarChange} />
+          <Button variant="soft" size="sm" onClick={() => avatarInputRef.current?.click()} loading={avatarUploading}>
+            {!avatarUploading && <Upload01 size={15} aria-hidden="true" />}
+            {avatarUploading ? t.uploadingPhoto : avatarUrl ? t.changePhoto : t.uploadPhoto}
+          </Button>
+          {avatarUrl && (
+            <Button variant="soft" size="sm" onClick={onRemoveAvatar} disabled={avatarUploading}>
+              <Delete02 size={15} aria-hidden="true" />
+              {t.removePhoto}
+            </Button>
+          )}
+        </div>
       </div>
 
-      <article className="lib-product acct-board">
-        <header className="lib-product__head">
-          {/* la foto es el botón: al pasar el cursor se oscurece y aparece el icono de subir */}
-          <label className="avatar-edit" title={avatarUrl ? t.changePhoto : t.uploadPhoto} aria-busy={avatarUploading || undefined}>
-            <span className="avatar-preview">{avatarUrl ? <img src={avatarUrl} alt="" /> : <UserRound size={24} />}</span>
-            <span className="avatar-edit__overlay" aria-hidden="true">
-              {avatarUploading ? <span className="ic__spinner" /> : <Upload01 size={18} />}
-            </span>
-            <input
-              type="file"
-              className="sr-only"
-              accept="image/png,image/jpeg"
-              aria-label={avatarUrl ? t.changePhoto : t.uploadPhoto}
-              onChange={onAvatarChange}
-              disabled={avatarUploading}
-            />
-          </label>
-          <div className="lib-product__info">
-            <h2 className="lib-product__name">{savedName || email}</h2>
-            <span className="lib-product__version">
-              {t.createdOn(createdLabel)}
-              {/* «Quitar foto»: texto pequeño, solo si hay foto */}
-              {avatarUrl && (
+      <section className="acct-group" aria-labelledby="account-profile">
+        <h2 className="acct-group__title" id="account-profile">{t.profileGroup}</h2>
+        <div className="acct-panel">
+          <form className="acct-row" onSubmit={onSaveName} noValidate>
+            <UserRound size={19} className="acct-row__icon" aria-hidden="true" />
+            <div className="acct-row__copy">
+              {editingName ? (
                 <>
-                  {" · "}
-                  <button type="button" className="acct-textbtn" onClick={onRemoveAvatar} disabled={avatarUploading}>
-                    {t.removePhoto}
-                  </button>
+                  <label className="acct-row__title" htmlFor="account-name">{t.nameLabel}</label>
+                  <p className="acct-board__hint" id="account-name-hint">{t.nameHint}</p>
+                </>
+              ) : (
+                <>
+                  <h3 className="acct-row__title">{t.nameLabel}</h3>
+                  <p className={savedName ? "acct-row__value" : "acct-board__hint"}>{savedName || t.nameHint}</p>
+                  {nameStatus === "success" && <p className="acct-board__hint" role="status">{t.nameSaved}</p>}
                 </>
               )}
-            </span>
-            {avatarError && <p className="field__error">{avatarError}</p>}
-          </div>
-        </header>
-      </article>
-
-      {/* correo, nombre y contraseña en su propia tarjeta, separada de la foto */}
-      <article className="lib-product acct-board">
-        <div className="lib-product__grid">
-          <section className="lib-product__block">
-            <label className="lib-product__title acct-label" htmlFor="account-email">
-              <Mail01 size={15} aria-hidden="true" />
-              {t.emailLabel}
-            </label>
-            <input id="account-email" className="acct-input" type="email" value={email} readOnly />
-          </section>
-
-          <section className="lib-product__block">
-            <label className="lib-product__title acct-label" htmlFor="account-name">
-              <UserRound size={15} aria-hidden="true" />
-              {t.nameLabel}
-            </label>
-            <form className="acct-board__row" onSubmit={onSaveName} noValidate>
-              <input
-                id="account-name"
-                className="acct-input"
-                type="text"
-                value={name}
-                data-invalid={Boolean(nameError)}
-                aria-invalid={Boolean(nameError)}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  if (nameStatus === "success") setNameStatus("idle");
-                }}
-                placeholder={t.namePlaceholder}
-                autoComplete="name"
-              />
-              <Button type="submit" size="sm" disabled={!nameChanged} loading={nameStatus === "submitting"}>
-                {nameStatus === "submitting" ? t.savingName : t.saveName}
-              </Button>
-            </form>
-            {nameError ? (
-              <p className="field__error">{nameError}</p>
+            </div>
+            {editingName ? (
+              <div className="acct-row__field">
+                <div className="acct-board__row">
+                  <input
+                    ref={nameInputRef}
+                    id="account-name"
+                    className="acct-input acct-name-input"
+                    type="text"
+                    value={name}
+                    aria-invalid={Boolean(nameError)}
+                    aria-describedby={nameError ? "account-name-hint account-name-error" : "account-name-hint"}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setNameError(null);
+                    }}
+                    readOnly={nameStatus === "submitting"}
+                    placeholder={t.namePlaceholder}
+                    autoComplete="name"
+                    maxLength={60}
+                  />
+                  <div className="acct-name-actions">
+                    <Button type="submit" variant="soft" size="sm" disabled={!nameChanged} loading={nameStatus === "submitting"}>
+                      {nameStatus !== "submitting" && <Check size={15} aria-hidden="true" />}
+                      {nameStatus === "submitting" ? t.savingName : t.saveName}
+                    </Button>
+                    <Button variant="soft" size="sm" onClick={cancelNameEdit} disabled={nameStatus === "submitting"}>
+                      <Cancel01 size={15} aria-hidden="true" />
+                      {t.cancelEdit}
+                    </Button>
+                  </div>
+                </div>
+                {nameError && <p id="account-name-error" className="field__error" role="alert">{nameError}</p>}
+              </div>
             ) : (
-              nameStatus === "success" && (
-                <p className="acct-board__hint" role="status">
-                  {t.nameSaved}
-                </p>
-              )
+              <div className="acct-row__action" ref={nameEditActionRef}>
+                <Button variant="soft" size="sm" onClick={beginNameEdit}>
+                  <PencilEdit02 size={15} aria-hidden="true" />
+                  {t.editName}
+                </Button>
+              </div>
             )}
-          </section>
+          </form>
+          <div className="acct-row">
+            <Mail01 size={19} className="acct-row__icon" aria-hidden="true" />
+            <div className="acct-row__copy">
+              <h3 className="acct-row__title">{t.emailLabel}</h3>
+              <p className="acct-row__value">{email}</p>
+            </div>
+          </div>
         </div>
+      </section>
 
-        <section className="lib-product__block acct-board__security">
-          <span className="acct-row__icon" aria-hidden="true">
-            <LockKeyhole size={15} />
-          </span>
-          <div>
-            <h3 className="lib-product__title">{t.passwordTitle}</h3>
-            <p className="acct-board__hint">{t.passwordDesc}</p>
-            {codeError && <p className="field__error">{codeError}</p>}
+      <section className="acct-group" aria-labelledby="account-access">
+        <h2 className="acct-group__title" id="account-access">{t.accessGroup}</h2>
+        <div className="acct-panel">
+          <div className="acct-row">
+            <LockKeyhole size={19} className="acct-row__icon" aria-hidden="true" />
+            <div className="acct-row__copy">
+              <h3 className="acct-row__title">{t.passwordTitle}</h3>
+              <p className="acct-board__hint">{t.passwordDesc}</p>
+              {codeError && <p className="field__error" role="alert">{codeError}</p>}
+            </div>
+            <Button variant="soft" size="sm" onClick={onChangePassword} loading={codeStatus === "sending"}>
+              {codeStatus !== "sending" && <LockKeyhole size={15} aria-hidden="true" />}
+              {codeStatus === "sending" ? t.sendingCode : t.changePassword}
+            </Button>
           </div>
-          <Button variant="ghost" size="sm" onClick={onChangePassword} loading={codeStatus === "sending"}>
-            {codeStatus === "sending" ? t.sendingCode : t.changePassword}
-          </Button>
-        </section>
+        </div>
+      </section>
 
-      </article>
-
-      {/* tus datos: descargar todo lo que guardamos (portabilidad) */}
-      <article className="lib-product acct-board">
-        <section className="lib-product__block acct-board__security">
-          <span className="acct-row__icon" aria-hidden="true">
-            <Download01 size={15} />
-          </span>
-          <div>
-            <h3 className="lib-product__title">{d.title}</h3>
-            <p className="acct-board__hint">
-              {d.exportDesc}{" "}
-              <a className="acct-board__link" href="/legal/privacidad" target="_blank" rel="noopener">
-                {d.policy}
-              </a>
-            </p>
-            {dataError && <p className="field__error">{dataError}</p>}
+      <section className="acct-group" aria-labelledby="account-privacy">
+        <h2 className="acct-group__title" id="account-privacy">{t.privacyGroup}</h2>
+        <div className="acct-panel">
+          <div className="acct-row">
+            <Download01 size={19} className="acct-row__icon" aria-hidden="true" />
+            <div className="acct-row__copy">
+              <h3 className="acct-row__title">{d.title}</h3>
+              <p className="acct-board__hint">
+                {d.exportDesc}{" "}
+                <a className="acct-board__link" href="/legal/privacidad" target="_blank" rel="noopener">{d.policy}</a>
+              </p>
+              {dataError && <p className="field__error" role="alert">{dataError}</p>}
+            </div>
+            <Button variant="soft" size="sm" onClick={onExport} loading={exporting}>
+              {!exporting && <Download01 size={15} aria-hidden="true" />}
+              {exporting ? d.exporting : d.exportBtn}
+            </Button>
           </div>
-          <Button variant="ghost" size="sm" onClick={onExport} loading={exporting}>
-            {exporting ? d.exporting : d.exportBtn}
-          </Button>
-        </section>
-      </article>
-
-      {/* dejar las novedades y eliminar la cuenta (en rojo), juntas en una tarjeta */}
-      <article className="lib-product acct-board">
-        <section className="lib-product__block acct-board__security">
-          <span className="acct-row__icon" aria-hidden="true">
-            <Mail01 size={15} />
-          </span>
-          <div>
-            <h3 className="lib-product__title">{d.newsTitle}</h3>
-            <p className="acct-board__hint" role={newsDone ? "status" : undefined}>
-              {newsDone ? d.newsDone : d.newsDesc}
-            </p>
+          <div className="acct-row">
+            <Megaphone size={19} className="acct-row__icon" aria-hidden="true" />
+            <div className="acct-row__copy">
+              <h3 className="acct-row__title">{d.newsTitle}</h3>
+              <p className="acct-board__hint" role={newsDone ? "status" : undefined}>
+                {newsDone ? d.newsDone : d.newsDesc}
+              </p>
+            </div>
+            <Button variant="soft" size="sm" onClick={onUnsubscribe} disabled={newsDone}>
+              <Mail01 size={15} aria-hidden="true" />
+              {d.newsBtn}
+            </Button>
           </div>
-          <Button variant="ghost" size="sm" onClick={onUnsubscribe} disabled={newsDone}>
-            {d.newsBtn}
-          </Button>
-        </section>
-        <section className="lib-product__block acct-board__security">
-          <span className="acct-row__icon acct-row__icon--danger" aria-hidden="true">
-            <Delete02 size={15} />
-          </span>
-          <div>
-            <h3 className="lib-product__title acct-danger__title">{d.deleteRowTitle}</h3>
+        </div>
+      </section>
+
+      <section className="acct-panel acct-panel--danger" aria-labelledby="account-danger">
+        <div className="acct-row">
+          <Delete02 size={19} className="acct-row__icon" aria-hidden="true" />
+          <div className="acct-row__copy">
+            <h2 className="acct-row__title" id="account-danger">{d.deleteRowTitle}</h2>
             <p className="acct-board__hint">{d.deleteDesc}</p>
           </div>
           <Button
-            variant="ghost"
+            variant="soft"
             size="sm"
-            className="acct-danger"
             onClick={() => {
               setDeleteText("");
               setDeleteError(null);
               setDeleteOpen(true);
             }}
           >
+            <Delete02 size={15} aria-hidden="true" />
             {d.deleteBtn}
           </Button>
-        </section>
-      </article>
-
+        </div>
+      </section>
       <Modal open={deleteOpen} onClose={() => setDeleteOpen(false)} locked={deleting} title={d.deleteTitle} className="dlg--sm acct-delete" role="alertdialog">
         <p className="acct-delete__label">{d.deleteGoneLabel}</p>
         <ul className="acct-delete__list">
@@ -395,10 +430,12 @@ export function AccountSettings() {
           </p>
         )}
         <div className="acct-delete__actions">
-          <Button variant="ghost" size="sm" onClick={() => setDeleteOpen(false)} disabled={deleting}>
+          <Button variant="soft" size="sm" onClick={() => setDeleteOpen(false)} disabled={deleting}>
+            <Cancel01 size={15} aria-hidden="true" />
             {d.deleteCancel}
           </Button>
           <Button size="sm" className="acct-delete__go" onClick={onDeleteAccount} disabled={!canDelete} loading={deleting}>
+            {!deleting && <Delete02 size={15} aria-hidden="true" />}
             {deleting ? d.deleting : d.deleteConfirm}
           </Button>
         </div>
