@@ -413,6 +413,11 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
 }
+@media (max-width: 688px) {
+  .lib-product__tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .dash .lib-install,
 .dash .lib-activation {
   display: flex;
@@ -1466,7 +1471,6 @@ html:has(.receipt-viewer[open]) { overflow: hidden; }
   .dash {
     padding-bottom: calc(104px + env(safe-area-inset-bottom));
   }
-  .lib-product__tools,
   .lib-install__buttons .btn {
     flex: 1 1 200px;
     min-width: 0;
