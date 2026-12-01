@@ -39,7 +39,7 @@ Así el trazo, el tamaño y la animación son los mismos en toda la página.
 
 ## Botones
 
-Usa siempre `src/components/Button.tsx` (variantes `solid` y `ghost`, tamaños `sm`/`md`/`lg`, `arrow`):
+Usa siempre `src/components/Button.tsx` (variantes `solid`, `ghost` y `soft` — gris suave —, tamaños `sm`/`md`/`lg`, `arrow`):
 el relleno rojo al hacer hover está resuelto ahí. No crear `<a className="btn">` a mano.
 
 ## Publicar en byhyro.com

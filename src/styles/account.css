@@ -1,17 +1,83 @@
-/* barra del panel: logo, enlaces centrados y a la derecha tema, idioma y la foto del cliente */
-:root,
-:root[data-theme="dark"] {
-  --tab-active: #101010;
-  --blue: #5b9dff;
-  --blue-soft: rgba(91, 157, 255, 0.13);
+/* =========================================================================================================
+   Cuenta del cliente: el mismo lenguaje de la landing (landing/src/styles/global.css).
+   - mismos colores (fondo, textos y líneas), ancho (1240 px) y barra;
+   - cada pantalla arranca igual que una sección: rótulo rojo, título Monument grande y una frase;
+   - tarjetas sueltas de un solo relleno (--card), sin bordes ni líneas por dentro, a 10 px una de otra;
+   - rojo, negro y blanco: ningún otro color.
+   ========================================================================================================= */
+:root {
+  --pop-line: color-mix(in srgb, var(--text) 14%, transparent);
+  /* el verde de los avisos del checkout, que también carga este archivo */
   --green: #3ecf8e;
 }
 :root[data-theme="light"] {
-  --tab-active: #ebe8e4;
-  --blue: #1f6fe5;
-  --blue-soft: rgba(31, 111, 229, 0.1);
   --green: #15935c;
 }
+/* los colores de la landing, solo mientras la cuenta está en pantalla (también para las ventanas, que van en <body>) */
+:root:has(.cuenta) {
+  --bg: #050505;
+  --muted: #a9a69f;
+  --ink-3: #85827b;
+  --text: #f3f1ec;
+  --line: rgba(243, 241, 236, 0.14);
+  --line-3: rgba(243, 241, 236, 0.26);
+  --rule: rgba(243, 241, 236, 0.085);
+  --btn: #f3f1ec;
+  --btn-text: #050505;
+  --on-red: #0a0a0a;
+  --nav-h: 60px;
+}
+:root[data-theme="light"]:has(.cuenta) {
+  --bg: #f1f0ec;
+  --muted: #54514c;
+  --ink-3: #6f6c66;
+  --text: #0a0a0a;
+  --line: rgba(10, 10, 10, 0.14);
+  --line-3: rgba(10, 10, 10, 0.28);
+  --rule: rgba(10, 10, 10, 0.085);
+  --btn: #0a0a0a;
+  --btn-text: #f1f0ec;
+  --on-red: #ffffff;
+  --card: #fbfaf7;
+  --card-2: #ffffff;
+}
+.cuenta {
+  min-height: 100dvh;
+}
+.cuenta .wrap {
+  width: min(100% - 2 * clamp(16px, 4vw, 48px), 1240px);
+  max-width: none;
+  padding-inline: 0;
+}
+
+/* botones de la landing */
+:root:has(.cuenta) .btn {
+  height: 48px;
+  padding: 0 26px;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+:root:has(.cuenta) .btn.sm {
+  height: 38px;
+  padding: 0 18px;
+  font-size: 12px;
+}
+:root:has(.cuenta) .btn.ghost:not(.soft) {
+  border-color: var(--line-3);
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+:root:has(.cuenta) .btn.ghost:not(.soft):hover:not(:disabled) {
+  background: var(--rule);
+  border-color: var(--ink-3);
+}
+:root:has(.cuenta) .btn:not(.ghost):not(:disabled):hover,
+:root:has(.cuenta) .btn:not(.ghost):not(:disabled):focus-visible,
+:root:has(.cuenta) .btn.is-loading:not(.ghost) {
+  color: var(--on-red);
+}
+
+/* barra: logo, enlaces centrados y a la derecha tema, idioma y la foto del cliente */
 .dash-top {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -23,33 +89,38 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 2px;
   height: auto;
 }
 .dash-top__icons {
   justify-self: end;
 }
+/* enlaces como los de la landing; el de la pantalla abierta, en blanco y con el punto rojo de la marca */
 .dash-tab {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 36px;
+  gap: 9px;
+  height: 38px;
   padding: 0 14px;
-  border-radius: 999px;
   color: var(--muted);
-  font: 500 12px var(--body);
+  font: 400 12px var(--body);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.12em;
   text-decoration: none;
   white-space: nowrap;
-  transition: color 0.2s, background-color 0.2s;
+  transition: color 0.2s;
 }
-.dash-tab:hover {
-  color: var(--text);
-}
+.dash-tab:hover,
 .dash-tab.active {
   color: var(--text);
-  background: var(--tab-active);
+}
+.dash-tab.active::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--red);
 }
 
 /* foto del cliente y su mini menú (reusa el popover del selector de idioma) */
@@ -82,6 +153,8 @@
 }
 .acct-menu__pop {
   width: 220px;
+  background: var(--card);
+  border-color: var(--pop-line);
 }
 .acct-menu__who {
   display: grid;
@@ -140,9 +213,9 @@
   display: grid;
   gap: 8px;
   padding: 20px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--pop-line);
   border-radius: 16px;
-  background: var(--bg);
+  background: var(--card);
   outline: none;
 }
 .dlg--sm {
@@ -192,433 +265,608 @@
   gap: 8px;
   margin-top: 12px;
 }
+/* en la cuenta, las ventanas como las tarjetas de la landing: aire, título en Monument y fondo oscurecido liso */
+:root:has(.cuenta) .dlg-backdrop {
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+}
+:root:has(.cuenta) .dlg {
+  width: min(480px, 100%);
+  gap: 12px;
+  padding: clamp(22px, 2.2vw, 30px);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-3) transparent;
+}
+:root:has(.cuenta) .dlg__title {
+  padding: 4px 0 0;
+  font: 700 clamp(17px, 1.6vw, 22px) / 1.15 var(--brand);
+  font-synthesis: none;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  word-spacing: normal;
+}
+:root:has(.cuenta) .dlg__close {
+  width: 38px;
+  height: 38px;
+  margin: -6px -10px 0 0;
+}
+:root:has(.cuenta) .dlg__desc {
+  margin-top: -6px;
+  font-size: 14px;
+  line-height: 1.55;
+}
 
 .dash {
-  padding-block: clamp(28px, 5vw, 56px);
+  padding-block: clamp(44px, 5.2vw, 80px) clamp(64px, 8vw, 116px);
 }
 .dash__section {
   display: grid;
-  gap: 28px;
+  gap: clamp(28px, 4vw, 52px);
 }
+/* igual que .sec-head de la landing */
 .dash__head {
   display: grid;
-  gap: 6px;
-  max-width: 620px;
+  gap: 18px;
 }
-.dash__eyebrow {
-  color: var(--muted);
-}
-/* títulos de la cuenta con la tipografía de la landing (Monument Extended) */
 .dash__title {
   font-family: var(--brand);
   font-weight: 700;
   font-synthesis: none;
-  font-size: clamp(22px, 3.2vw, 30px);
-  letter-spacing: 0.02em;
+  font-size: clamp(26px, 3.3vw, 54px);
+  line-height: 0.95;
+  letter-spacing: 0.015em;
+  word-spacing: normal;
+  text-wrap: balance;
 }
 .dash__sub {
   max-width: 52ch;
   margin-top: 0;
+  font-size: clamp(13.5px, 0.95vw, 15px);
+  line-height: 1.55;
+}
+.dash section {
+  padding-block: 0;
 }
 
-/* estado genérico: vacío, error, carga de texto simple */
+/* vacío o error: una tarjeta, con el título en Monument */
 .dash-state {
   display: grid;
-  gap: 12px;
-  justify-items: center;
-  text-align: center;
-  padding: 48px var(--pad);
-  border: 1px dashed var(--line);
+  gap: 14px;
+  justify-items: start;
+  padding: clamp(28px, 4vw, 52px) clamp(22px, 3vw, 44px);
   border-radius: 16px;
+  background: var(--card);
   color: var(--muted);
 }
-.dash-state__icon {
-  color: var(--muted);
+.dash-state__title {
+  color: var(--text);
+  font: 700 clamp(17px, 1.6vw, 24px) / 1.15 var(--brand);
+  font-synthesis: none;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.dash-state .sub {
+  margin: 0;
+  max-width: 48ch;
+  font-size: 14px;
+}
+.dash-state .btn {
+  margin-top: 10px;
 }
 
-/* biblioteca */
+/* anuncios de la biblioteca: franja roja, como las de la landing */
 .lib-announce {
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 .lib-announce p {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  align-items: center;
+  gap: 16px;
+  padding: 15px 22px;
+  border-radius: 16px;
+  background: var(--red);
+  color: var(--on-red);
   font-size: 13px;
-  color: var(--text);
+  line-height: 1.4;
 }
 .lib-announce svg {
   flex: none;
-  margin-top: 2px;
-  color: var(--red);
 }
-.lib-announce b {
-  margin-right: 6px;
+.lib-announce p > span {
+  display: grid;
+  gap: 2px;
 }
+.lib-announce__title {
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Biblioteca: cabecera, instaladores y activación, y reseña dentro de una ficha compacta. */
 .lib-list {
   display: grid;
-  gap: 20px;
+  gap: 24px;
 }
-
-/* un producto: tablero con borde como los del admin, mismo fondo que la página y líneas entre secciones.
-   Rellenos y separaciones de 16px en todo el tablero. */
 .lib-product {
+  --product-pad: clamp(18px, 2vw, 24px);
   min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.lib-product > * + * {
-  border-top: 1px solid var(--line);
-}
-.lib-product__head {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px;
-}
-.lib-product__head .verified-badge {
-  align-self: flex-start;
-  margin-left: auto;
-}
-/* icono del producto junto al nombre (como en el checkout) */
-.lib-product__thumb {
-  flex: none;
-  width: 48px;
-  height: 48px;
-}
-.lib-product__thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.lib-product__info {
   display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-.lib-product__name {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font: 700 16px/1.2 var(--body);
-  letter-spacing: 0;
-  padding: 0;
-}
-.lib-product__version {
-  color: var(--muted);
-  font-size: 11px;
-}
-.lib-product__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-.lib-product__grid > * + * {
-  border-left: 1px solid var(--line);
-}
-.lib-product__block {
-  display: grid;
-  gap: 16px;
-  align-content: start;
-  min-width: 0;
-  padding: 16px;
-}
-.lib-product__title {
-  font: 700 12px/1 var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  color: var(--text);
-}
-.lib-product__downloads {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-/* botones del tablero en texto normal y gris, como en la app */
-.lib-product .btn.ghost {
-  gap: 8px;
-  color: var(--muted);
-  font: 500 12px var(--body);
-  text-transform: none;
-  letter-spacing: 0;
-  transition: border-color 0.2s, color 0.2s;
-}
-.lib-product .btn.ghost:hover,
-.lib-product .btn.ghost.is-loading {
-  color: var(--text);
-}
-.lib-product .btn.ghost .btn__label {
   gap: 8px;
 }
-
-/* clave de activación: la más reciente y, si hay más, el botón que abre la mini ventana con todas */
-.lib-product__keys {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
+.lib-product__header,
+.lib-install,
+.lib-activation,
+.lib-review,
+.lib-news {
+  border-radius: 16px;
+  background: var(--card);
 }
-.lib-product__title-row {
+.lib-product__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  padding: 20px var(--product-pad);
+}
+.lib-product__tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
 }
-/* clave activada en un equipo */
-/* «En uso» en la lista de claves: texto blanco que despliega el equipo donde está activada */
-.key-status {
+.dash .lib-install,
+.dash .lib-activation {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px var(--product-pad);
+}
+.lib-product__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--product-pad);
+  min-width: 0;
+}
+.lib-product__image {
+  flex: none;
+  width: 48px;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.lib-product__name {
+  padding: 0;
+  font: 700 clamp(16px, 1.35vw, 20px)/1.2 var(--brand);
+  font-synthesis: none;
+  letter-spacing: 0.01em;
+  word-spacing: normal;
+  overflow-wrap: anywhere;
+}
+.lib-product__version {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.lib-product__version {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.lib-product__new {
+  color: var(--red);
+  font-weight: 600;
+}
+.lib-install__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+:root :is(.lib-product, .acct-page, .acct-delete) .btn {
+  text-transform: none;
+  letter-spacing: 0.015em;
+}
+:root:has(.cuenta) :is(.lib-product, .acct-page, .acct-delete) .btn.sm:not(.key-field__copy) {
+  padding-inline: 16px;
+}
+.lib-product__label {
+  margin: 0;
+  font: 700 12px/1.3 var(--body);
+  letter-spacing: 0.015em;
+  word-spacing: normal;
+  text-transform: uppercase;
+}
+.lib-review__comment,
+.lib-review__instagram,
+.lib-review__notice,
+.lib-news p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.lib-news summary:hover {
+  color: var(--red);
+}
+.lib-activation__label {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.lib-activation__label span {
+  color: var(--muted);
+  font-weight: 500;
+  text-transform: none;
+}
+.lib-activation__license {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+.key-field {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 38px;
+  max-width: 100%;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 5%, var(--card));
+}
+.lib-activation__license > .key-field {
+  flex: 0 1 330px;
+  padding-inline-start: 9px;
+}
+.lib-activation__license .key-field__copy {
+  margin-inline-start: 12px;
+}
+.key-field__value {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font: 500 13px/1.5 var(--body);
+  overflow-wrap: anywhere;
+}
+.key-field__value {
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.key-field__value[data-hidden="true"] {
+  font-family: var(--body);
+  letter-spacing: 0.08em;
+  word-spacing: 0.1em;
+  user-select: none;
+}
+.key-field__eye {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  justify-content: center;
   flex: none;
-  padding: 0;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 999px;
+  color: var(--muted);
+}
+:root:has(.cuenta) .key-field .key-field__copy {
+  height: 32px;
+  flex: none;
   border: 0;
-  background: none;
+  padding-inline: 10px;
+}
+.lib-activation__license > .key-error {
+  flex-basis: 100%;
+}
+:root:has(.cuenta) .key-field__copy:hover:not(:disabled),
+.key-field__eye:hover {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
   color: var(--text);
-  font: 600 11px var(--body);
-  white-space: nowrap;
 }
-.key-status--btn {
+.key-field button:focus-visible {
+  outline-offset: 1px;
+}
+.key-release {
+  justify-self: start;
+  min-height: 36px;
+  padding-inline: 12px;
+  border-radius: 999px;
+  background: var(--card-2);
+  color: var(--text);
+  font-size: 13px;
+  transition: background-color 0.15s, color 0.15s;
+}
+.key-release:is(:hover, :focus-visible):not(:disabled),
+.key-release--confirm {
+  background: var(--red);
+  color: #fff;
+}
+.key-release--confirm:is(:hover, :focus-visible):not(:disabled) {
+  background: color-mix(in srgb, var(--red) 86%, #000);
+}
+.key-release:disabled {
+  opacity: 0.6;
+}
+.key-error {
+  color: var(--red);
+  font-size: 13px;
+}
+.lib-review,
+.lib-news {
+  padding-inline: var(--product-pad);
+}
+.lib-review {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  width: 100%;
+  padding-block: 18px;
+  text-align: start;
+  transition: background-color 0.2s;
+}
+.lib-review:hover,
+.lib-review[aria-expanded="true"] {
+  background: var(--card-2);
+}
+.cuenta .lib-review-modal {
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+}
+.lib-review__heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+}
+.lib-review__title {
+  font: 700 12px/1.3 var(--body);
+  text-transform: uppercase;
+  letter-spacing: 0.015em;
+}
+
+.lib-news summary {
+  font: 500 15px/1.45 var(--body);
+}
+.lib-review__comment,
+.lib-review__instagram,
+.lib-review__notice {
+  max-width: 68ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.lib-review__rating {
+  flex: none;
+  display: inline-flex;
+  gap: 3px;
+  color: var(--red);
+}
+.lib-review__rating svg[data-on="false"] {
+  color: var(--ink-3);
+}
+.lib-news summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
   cursor: pointer;
+  list-style: none;
 }
-.key-status--btn:focus-visible {
-  outline: 2px solid var(--green);
-  outline-offset: 2px;
+.lib-news summary::-webkit-details-marker {
+  display: none;
 }
-.key-status__chev {
-  transition: transform 0.2s;
-}
-.key-status--btn[aria-expanded="true"] .key-status__chev {
+.lib-news[open] summary svg {
   transform: rotate(180deg);
 }
-/* mini ventana de claves: compacta y sin líneas entre filas */
-.mini-keys__list {
+.lib-news p {
+  max-width: 70ch;
+  padding-bottom: 20px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.cuenta .lib-keys-modal {
+  max-height: min(460px, calc(100dvh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.lib-keys-modal::-webkit-scrollbar {
+  display: none;
+}
+.cuenta .lib-release-modal {
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+}
+.lib-keys {
   display: grid;
-  gap: 18px;
+  gap: 14px;
+}
+.key-group .lib-product__label {
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+.key-list {
+  display: grid;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.mini-keys__group {
-  display: grid;
-  gap: 8px;
-}
-.mini-keys .key-status {
-  flex: none;
-  margin-left: auto;
-}
-/* equipo donde está activada la clave: tarjeta con equipo y sistema en filas + liberar */
-.key-device {
-  display: grid;
-  gap: 10px;
-  margin-top: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--text) 3%, transparent);
-  color: var(--muted);
-  font: 500 12px/1.4 var(--body);
-}
-.key-device__info {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-}
-.key-device__info > div {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
-}
-.key-device__info dt {
-  color: var(--muted);
-  font: 600 10px/1.4 var(--body);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.key-device__info dd {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.key-list > li {
   min-width: 0;
   margin: 0;
-  color: var(--text);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.key-device__info dd svg {
-  flex: none;
-}
-.key-device__release {
-  justify-self: start;
-  height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: none;
-  color: var(--text);
-  font: 600 12px var(--body);
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
-}
-.key-device__release:hover,
-.key-device__release[data-confirm="true"] {
-  color: var(--red, #e5484d);
-  border-color: var(--red, #e5484d);
-}
-/* en la mini ventana de «En uso» el detalle va sin su propio marco */
-.mini-modal--sm .key-device {
-  margin: 0;
   padding: 0;
-  border: 0;
-  background: none;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--text) 5%, var(--card));
 }
-.key-device__release:disabled {
-  cursor: default;
-  opacity: 0.6;
+.key-list .key-field {
+  height: 42px;
+  padding-block: 3px;
+  padding-inline: 14px 6px;
+  border-radius: 0;
+  background: transparent;
 }
-.key-device__error {
-  flex-basis: 100%;
-  color: var(--red, #e5484d);
+.key-list .key-field__value {
+  font-variant-numeric: tabular-nums;
 }
-.mini-keys .key-device {
-  margin: 0;
-}
-.mini-keys__plan {
-  color: var(--muted);
-  font: 700 10px var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.mini-keys .key-field {
-  width: 100%;
-}
-.mini-keys .key-field__key {
-  flex: 1;
-}
-/* una sola píldora con el ojo, la clave y copiar */
-.key-field {
-  justify-self: start;
-  max-width: 100%;
-  height: 36px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 4px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-}
-.key-field__eye,
-.key-field__copy {
-  flex: none;
-  height: 28px;
+.key-field__used {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  cursor: pointer;
-  transition: color 0.15s, background-color 0.15s;
-}
-.key-field__eye {
-  width: 28px;
-  color: var(--muted);
-}
-.key-field__eye:hover {
-  color: var(--text);
-}
-.key-field__copy {
-  padding: 0 10px 0 6px;
-  color: var(--text);
-  font: 700 11px var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-.key-field__copy:hover,
-.key-field__copy[data-copied="true"] {
+  flex: 0 0 16px;
+  height: 16px;
+  margin-inline-end: 5px;
+  border-radius: 50%;
   background: var(--rule);
+  color: var(--ink-3);
 }
-.key-field__eye:focus-visible,
-.key-field__copy:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 1px;
+.key-field__used[data-used="true"] {
+  background: var(--red);
+  color: #fff;
 }
-.key-field__key {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+:root:has(.cuenta) .key-list :is(.key-field__copy, .key-field__expand) {
+  width: 30px;
+  height: 30px;
+  padding-inline: 0;
+  border-radius: 50%;
+}
+.key-list .key-field__copy {
+  margin-inline-start: -4px;
+}
+.key-field__expand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
   color: var(--muted);
-  font: 500 12px var(--body);
-  letter-spacing: 0.04em;
+}
+.key-field__expand:hover,
+.key-field__expand[aria-expanded="true"] {
+  background: var(--rule);
+  color: var(--text);
+}
+.key-field__expand[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.key-list .key-error {
+  margin: 0 14px 10px;
+}
+.key-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-width: 0;
+  gap: 12px;
+  padding: 4px 14px 12px;
+}
+.key-detail__available {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.key-detail .key-release {
+  align-self: end;
+  justify-self: end;
+}
+.key-detail__meta {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  font: 500 13px/1.4 var(--body);
+}
+.key-detail__meta > div {
+  min-width: 0;
+}
+.key-detail__meta dt {
+  margin-bottom: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.key-detail__meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 380px) {
+  .key-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.lib-product--loading .skel-line {
+  width: min(180px, 72%);
+}
+.lib-product--loading .lib-review .skel-line {
+  width: 100px;
+  margin-block: 12px;
 }
 
-/* mi reseña: estrellas y el comentario en una línea; el botón a la derecha */
-.lib-product__review {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+/* ---------- mini ventanas de la cuenta: pequeñas y pegadas a su botón, con el aire y la letra de la landing ---------- */
+.cuenta .mini-modal,
+:root[data-theme="light"] .cuenta .mini-modal {
+  max-width: calc(100vw - 32px);
+  border: 0;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.6);
 }
-.lib-product__review-body {
-  flex: 1;
-  display: grid;
-  gap: 16px;
-  min-width: 0;
+:root[data-theme="light"] .cuenta .mini-modal {
+  box-shadow: 0 24px 60px -20px rgba(20, 16, 10, 0.22);
 }
-.lib-product__review-text {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
+.cuenta .mini-modal:focus {
+  outline: none;
 }
-.lib-product__rating {
-  display: inline-flex;
-  gap: 2px;
-  color: var(--red);
+.cuenta .mini-modal > * + * {
+  border-top: 0;
 }
-.lib-product__rating svg[data-on="false"] {
-  color: color-mix(in srgb, var(--text) 16%, transparent);
-}
-.lib-product__comment {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--muted);
-  font-size: 12px;
-}
-.lib-product__saved {
-  font-size: 12px;
-  color: var(--muted);
-}
-.lib-card__badge {
-  height: 20px;
-  padding: 0 8px;
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  background: var(--red-soft);
-  color: var(--red);
-  font: 600 10px var(--body);
+.cuenta .mini-modal__title {
+  padding: 22px 20px 0;
+  font: 700 15px/1.2 var(--brand);
+  font-synthesis: none;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+}
+.cuenta .mini-modal__body {
+  padding: 16px 20px 20px;
+}
+.cuenta .mini-modal__foot {
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0 20px 20px;
 }
 
+.status-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 5%, var(--card));
+  color: var(--text);
+  font: 600 11px/1.2 var(--body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.status-badge[data-status="paid"]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--red);
+}
+.status-badge:not([data-status="paid"]) {
+  color: var(--muted);
+}
+.status-badge[data-status="failed"] {
+  color: var(--red);
+}
 /* carga */
 .skel-block,
 .skel-line {
   background: var(--rule);
   animation: dash-pulse 1.4s ease-in-out infinite;
-}
-.lib-product__photo.skel-block {
-  flex: none;
-  width: 48px;
-  height: 48px;
-  border-radius: 11px;
 }
 .skel-line {
   height: 12px;
@@ -630,122 +878,82 @@
   }
 }
 
-/* bloques con línea arriba (los usa Mi cuenta) y títulos de sección */
-.pd__section {
-  display: grid;
-  gap: 14px;
-  padding-top: 24px;
-  border-top: 1px solid var(--rule);
-}
-.pd__section-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font: 600 13px var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.ic.sm {
-  height: 28px;
-  padding: 0 10px;
-  font-size: 11px;
-}
-
-/* píldora de compra verificada */
-.verified-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 22px;
-  padding: 0 9px 0 7px;
-  border-radius: 999px;
-  background: #1f6feb;
-  color: #fff;
-  font: 600 11px var(--body);
-  text-transform: none;
-  letter-spacing: 0;
-}
 .review-form {
   display: grid;
-  gap: 10px;
+  gap: 14px;
 }
-.review-form__intro {
-  display: grid;
-  gap: 8px;
+.cuenta :is(.lib-review-modal, .lib-keys-modal, .lib-release-modal) .mini-modal__body {
+  padding-top: 10px;
+}
+.cuenta .lib-review-modal .btn:not(.ghost) {
+  background-color: var(--btn);
+  transition: color 0.2s, background-color 0.2s;
+}
+.cuenta .lib-review-modal .btn:not(.ghost) :is(.btn__bg, .btn__fill) {
+  display: none;
+}
+.cuenta .lib-review-modal .btn:not(.ghost):is(:hover:not(:disabled), :focus-visible, .is-loading) {
+  background-color: var(--red);
 }
 .review-form__desc {
-  font-size: 12px;
-  line-height: 1.45;
   color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
 }
-/* estrellas sin contorno: grises de fondo, rojas al calificar */
+/* estrellas sin contorno: apagadas de fondo, rojas al calificar */
 .stars {
   display: flex;
-  gap: 1px;
-  margin-left: -2px;
+  gap: 2px;
+  margin-left: -3px;
 }
 .stars button {
   display: grid;
   place-items: center;
-  padding: 2px;
-  border: 0;
-  background: none;
+  padding: 3px;
+  border-radius: 8px;
   color: color-mix(in srgb, var(--text) 16%, transparent);
-  cursor: pointer;
   transition: color 0.15s;
 }
 .stars button[data-active="true"] {
   color: var(--red);
-}
-.stars button:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 1px;
-  border-radius: 4px;
 }
 /* pie de la reseña: eliminar a la izquierda, enviar a la derecha */
 .review-form__delete {
   margin-right: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  background: none;
+  gap: 8px;
+  min-height: 38px;
+  padding-inline: 10px;
+  border-radius: 999px;
   color: var(--muted);
-  font: 500 12px var(--body);
-  cursor: pointer;
-  transition: color 0.15s;
+  font: 500 13px var(--body);
+  transition: color 0.2s, background-color 0.2s;
 }
 .review-form__delete:hover:not(:disabled) {
   color: var(--red);
-}
-.review-form__delete:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-  border-radius: 4px;
+  background: var(--red-soft);
 }
 .review-form__confirm {
   margin-right: auto;
-  align-self: center;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text);
 }
 .review-form textarea {
   width: 100%;
-  min-height: 88px;
+  min-height: 100px;
   resize: vertical;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px 10px;
-  background: var(--bg);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding: 12px 16px;
+  background: var(--card-2);
   color: var(--text);
-  font: 500 12px/1.5 var(--body);
+  font: 500 14px/1.5 var(--body);
   transition: border-color 0.2s;
 }
 .review-form textarea:focus {
   outline: none;
-  border-color: var(--muted);
+  border-color: var(--text);
 }
 
 /* ---------- compras: tickets ---------- */
@@ -1222,39 +1430,79 @@ html:has(.receipt-viewer[open]) { overflow: hidden; }
   color: #fff;
 }
 
-:root :is(.acct-page, .acct-delete) .btn {
-  text-transform: none;
-  letter-spacing: 0.015em;
+/* reseña: el Instagram opcional, con su @ fijo adelante; mismo campo que el comentario */
+.review-form__ig {
+  margin-top: 8px;
+  display: grid;
+  gap: 10px;
 }
-:root :is(.acct-page, .acct-delete) .btn.sm {
-  padding-inline: 16px;
+.review-form__ig-field {
+  gap: 4px;
+}
+.review-form__ig-field[data-invalid="true"] {
+  border-color: var(--red);
+}
+.review-form__ig-field b {
+  color: var(--muted);
+  font-weight: 500;
+}
+.review-form__ig-hint {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
 }
 
+/* en el teléfono, las tres partes de la cuenta en una barra fija abajo (arriba quedan el logo y los iconos) */
+.dash-tabbar {
+  display: none;
+}
 @media (max-width: 720px) {
+  .top .dash-top__links {
+    display: none;
+  }
   .dash-top {
     grid-template-columns: 1fr auto;
-    grid-template-areas: "logo icons" "links links";
-    height: auto;
+  }
+  .dash {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  }
+  .lib-product__tools,
+  .lib-install__buttons .btn {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+  .lib-review {
     padding-block: 10px;
-    row-gap: 8px;
   }
-  .dash-top .logo {
-    grid-area: logo;
-  }
-  .dash-top__icons {
-    grid-area: icons;
-  }
-  .top .dash-top__links {
-    grid-area: links;
-  }
-  .lib-product__grid {
-    grid-template-columns: 1fr;
-  }
-  .lib-product__grid > * + * {
-    border-left: 0;
+  .dash-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    background: var(--bg);
     border-top: 1px solid var(--line);
   }
-  .lib-product__review {
-    flex-wrap: wrap;
+  .dash-tabbar__item {
+    display: grid;
+    justify-items: center;
+    gap: 5px;
+    padding: 8px 4px;
+    color: var(--muted);
+    font: 500 11px/1 var(--body);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  .dash-tabbar__item.active {
+    color: var(--text);
+  }
+  .dash-tabbar__item.active svg {
+    color: var(--red);
   }
 }

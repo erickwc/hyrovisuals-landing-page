@@ -10,7 +10,7 @@ import Buy from './Buy.astro';
 import Footer from './Footer.astro';
 import Search from './Search.astro';
 import type { Lang } from '../../i18n';
-import { fetchPlans, fetchReviews, FALLBACK_PLANS, type Review } from '../../lib/supabase-rest';
+import { fetchAnnouncements, fetchHiddenSections, fetchPlans, fetchReviews, hiddenCss, FALLBACK_PLANS, type Announcement, type Review } from '../../lib/supabase-rest';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -18,13 +18,20 @@ const { lang } = Astro.props;
 // Precios y reseñas reales al compilar: el HTML ya sale completo (el navegador solo los refresca).
 let plans = FALLBACK_PLANS;
 let reviews: Review[] | null = null;
+let announcements: Announcement[] = [];
+// secciones que el admin ocultó en /admin/anuncios (landing.ts las vuelve a leer al abrir la página)
+let hidden: string[] = [];
 await Promise.all([
   fetchPlans().then((p) => { if (p.length) plans = p; }).catch((e) => console.warn('[Hyro] planes: se usan los de respaldo', e.message)),
   fetchReviews().then((r) => { reviews = r; }).catch((e) => console.warn('[Hyro] reseñas', e.message)),
+  fetchAnnouncements().then((a) => { announcements = a; }).catch((e) => console.warn('[Hyro] anuncios', e.message)),
+  fetchHiddenSections().then((h) => { hidden = h; }).catch((e) => console.warn('[Hyro] secciones', e.message)),
 ]);
 ---
 <Base lang={lang}>
-  <Nav lang={lang} from={Math.min(...plans.map((p) => p.price))} />
+  <Nav lang={lang} announcements={announcements} />
+  <!-- secciones ocultas desde el panel: la misma regla aquí y en landing.ts (si cambian después de publicar) -->
+  <style id="hiddenSections" set:html={hiddenCss(hidden)}></style>
   <main id="main">
     <Hero lang={lang} />
     <!-- primero las gráficas (lo que se va a ver) y luego cómo se usa -->

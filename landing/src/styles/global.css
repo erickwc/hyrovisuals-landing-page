@@ -34,7 +34,8 @@
   --maxw: 1240px;
   --tick-h: 30px;
   --nav-h: 60px;
-  --head-h: calc(var(--tick-h) + var(--nav-h));
+  --ann-h: 0px; /* alto de los anuncios de arriba (lo mide landing.ts) */
+  --head-h: calc(var(--ann-h) + var(--tick-h) + var(--nav-h));
   --ease-out: cubic-bezier(.2, .8, .2, 1);
   --f-display: 'Monument Extended', 'Arial Black', 'Helvetica Neue', system-ui, sans-serif;
   --f-body: 'Space Grotesk Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -78,7 +79,7 @@ input { font: inherit; color: inherit; }
 h1, h2, h3, h4, h5, h6, p { margin: 0; }
 ::selection { background: var(--red); color: var(--on-red); }
 :focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
-section, #funciones { scroll-margin-top: var(--nav-h); }
+section, #funciones { scroll-margin-top: calc(var(--ann-h) + var(--nav-h)); }
 .mono { font-family: var(--f-body); font-weight: 500; }
 .sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .i { width: 18px; height: 18px; flex: none; }
@@ -125,6 +126,42 @@ main { overflow-x: clip; }
 .nav { position: fixed; top: 0; left: 0; right: 0; z-index: 50; }
 .nav.is-scrolled { transform: translateY(calc(-1 * var(--tick-h))); }
 .nav.is-open { transform: none; }
+/* anuncios del panel (ubicación «Landing»): franjas rojas como la cinta, encima de ella. Al bajar la barra sube lo
+   que mide la cinta y los anuncios bajan lo mismo, tapándola: se quedan pegados arriba */
+.announce { position: relative; z-index: 1; background: var(--red); color: var(--on-red); }
+.nav.is-scrolled:not(.is-open) .announce { transform: translateY(var(--tick-h)); }
+/* cada franja va alineada con la barra de abajo (el logo a la izquierda, los iconos a la derecha): la etiqueta, el
+   título con su texto debajo (los dos a la izquierda, en la misma línea de inicio) y la cuenta atrás al final.
+   Todo centrado en vertical. No hay botón para cerrar: el anuncio dura lo que diga el panel. */
+.announce-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; margin: 0; padding: 15px max(var(--gutter), calc((100% - var(--maxw)) / 2)); border-bottom: 1px solid color-mix(in srgb, var(--on-red) 16%, transparent); }
+/* color de la franja (se elige en el panel): roja (la de arriba), negra, blanca o «según el tema», que siempre
+   contrasta con la página: blanca en el modo oscuro y negra en el modo claro */
+.announce-item[data-tone="dark"],
+:root[data-theme="light"] .announce-item[data-tone="auto"] { background: #0a0a0a; color: #f4f2ee; border-bottom-color: rgba(255, 255, 255, .08); }
+.announce-item[data-tone="light"],
+:root:not([data-theme="light"]) .announce-item[data-tone="auto"] { background: #f4f2ee; color: #0a0a0a; border-bottom-color: rgba(10, 10, 10, .08); }
+/* etiqueta tipo «-40%»: píldora del color contrario a la franja */
+.announce-badge { grid-column: 1; padding: 4px 12px; border-radius: 999px; background: var(--on-red); color: var(--red); font: 700 15px/1.1 var(--f-display); letter-spacing: .02em; text-transform: uppercase; }
+.announce-item:not([data-tone="red"]) .announce-badge { background: var(--red); color: var(--on-red); }
+/* cuenta atrás hasta la fecha de fin */
+.announce-count { grid-column: 3; justify-self: end; padding: 4px 12px; border: 1px solid currentColor; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.announce-count b { font-weight: 700; }
+.announce-item:not([data-tone="red"]) .announce-count b { color: var(--red); }
+.announce-text { grid-column: 2; display: grid; gap: 2px; max-width: 900px; text-align: left; }
+/* sin etiqueta, el texto empieza donde empezaría ella */
+.announce-item:not(:has(.announce-badge)) .announce-text { grid-column: 1 / 3; }
+.announce-text b { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; line-height: 1.3; }
+.announce-text span { font-size: 13px; line-height: 1.4; opacity: .86; }
+/* las partes en negrita que se marcan en el panel */
+.announce-text strong { font-weight: 700; }
+/* teléfono: la cuenta atrás baja a su propia línea, alineada con el texto (no con la etiqueta) */
+@media (max-width: 640px) {
+  .announce-item { grid-template-columns: auto minmax(0, 1fr); }
+  /* la etiqueta a la altura del título (no a mitad del párrafo, que aquí ocupa varias líneas) */
+  .announce-badge { font-size: 13px; align-self: start; margin-top: -3px; }
+  .announce-count { grid-column: 2; justify-self: start; }
+  .announce-item:not(:has(.announce-badge)) .announce-count { grid-column: 1 / -1; }
+}
 .ticker { height: var(--tick-h); overflow: hidden; background: var(--red); color: var(--on-red); display: flex; align-items: center; }
 /* cinta en loop: el texto va 3 veces, así que correrla un tercio la deja igual que al empezar */
 .ticker-track { display: flex; width: max-content; animation: marquee 48s linear infinite; }
@@ -770,6 +807,7 @@ main { overflow-x: clip; }
 .gl-kind b { font-size: clamp(30px, 3vw, 46px); line-height: .9; color: var(--red); }
 .gl-kind span { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; line-height: 1.3; }
 @media (prefers-reduced-motion: reduce) {
+  .reviews.is-rotating > .rv { transition: none; }
   .gl-track { animation: none; }
   .gl-row { overflow-x: auto; scrollbar-width: none; touch-action: auto; cursor: auto; }
   .gl-row::-webkit-scrollbar { display: none; }
@@ -778,15 +816,27 @@ main { overflow-x: clip; }
 
 /* ---------- Reseñas: las mismas tarjetas; la primera destacada y al final «deja la tuya» ---------- */
 .rv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.reviews { display: contents; }
+/* una reseña a la vez: todas apiladas en la misma celda (mide lo que la más larga, así no salta al cambiar) */
+.rv-stage { position: relative; grid-column: span 2; display: grid; }
+.reviews { display: grid; }
+.reviews > .rv { grid-area: 1 / 1; }
+.reviews.is-rotating > .rv { transition: opacity .6s ease, visibility .6s; }
+.reviews.is-rotating > .rv:not(.is-on) { opacity: 0; visibility: hidden; }
+.rv-nav { position: absolute; right: clamp(16px, 2vw, 26px); bottom: clamp(16px, 2vw, 26px); display: inline-flex; align-items: center; gap: 8px; }
+.rv-count { margin-right: 6px; font-size: 12px; letter-spacing: .08em; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.rv-arrow { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--line-3); color: var(--ink); transition: background-color .2s, color .2s, border-color .2s; }
+.rv-arrow:hover { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.rv-arrow .i { width: 16px; height: 16px; }
+.rv-ig { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--ink); transition: color .2s; }
+.rv-ig:hover { color: var(--red); }
+.rv-ig .i { width: 16px; height: 16px; }
 .rv { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: clamp(22px, 2.2vw, 30px); border-radius: 16px; background: var(--card); }
-.reviews > .rv:first-child { grid-column: span 2; }
 .rv-stars { display: flex; gap: 3px; color: var(--red); }
 .rv-stars .i { width: 16px; height: 16px; }
 .rv-stars .i path { fill: currentColor; }
 .rv-stars .off { opacity: .22; }
 .rv-q { flex: 1; margin: 0; font-size: 16px; line-height: 1.55; color: var(--ink); }
-.reviews > .rv:first-child .rv-q { max-width: 36ch; font-size: clamp(20px, 1.9vw, 28px); font-weight: 500; line-height: 1.35; letter-spacing: -.015em; }
+.reviews > .rv .rv-q { max-width: 36ch; font-size: clamp(20px, 1.9vw, 28px); font-weight: 500; line-height: 1.35; letter-spacing: -.015em; }
 .rv-who { display: flex; align-items: center; gap: 12px; }
 .rv-av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--card-2); color: var(--ink-2); font-size: 12px; font-weight: 700; letter-spacing: .04em; overflow: hidden; }
 [data-theme="light"] .rv-av { background: var(--bg-3); }
@@ -804,7 +854,8 @@ main { overflow-x: clip; }
 .rv-cta:hover .rv-cta-go { color: var(--red); }
 @media (max-width: 900px) {
   .rv-grid { grid-template-columns: 1fr; }
-  .reviews > .rv:first-child { grid-column: auto; }
+  .rv-stage { grid-column: auto; }
+  .rv-nav { position: static; justify-self: end; margin-top: 12px; }
 }
 
 /* ---------- Preguntas: cada una en su tarjeta (details/summary: abren sin JS) ---------- */

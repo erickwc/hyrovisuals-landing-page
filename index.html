@@ -32,7 +32,7 @@
 <link rel="preload" as="font" href="/landing/fonts/monument-extended-ultrabold.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="font" href="/landing/fonts/montserrat-black.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="/landing/img/mascot-atlas.webp" type="image/webp">
-<link rel="stylesheet" href="/landing/css/styles.css?v=64">
+<link rel="stylesheet" href="/landing/css/styles.css?v=76">
 </head>
 <body>
 
@@ -134,17 +134,20 @@
       </ul>
     </div>
 
-    <div class="stage" id="stage">
-      <!-- Gráficas reales del programa: app.js (hero) arma y turna las combinaciones de js/hero-combos.js -->
-      <div class="stage-screen" id="stageScreen"></div>
-    </div>
-    <div class="stage-bar">
-      <p class="stage-hint" data-i18n="stage.hint">3 modos que se ajustan a tu comodidad</p>
-      <div class="seg" role="tablist" aria-label="Distribución" data-i18n-attr="aria-label:a11y.layout" id="stageSeg">
-        <span class="seg-thumb"></span>
-        <button type="button" role="tab" data-mode="grid" aria-selected="true"><span data-i18n="stage.grid">Cuadrícula</span></button>
-        <button type="button" role="tab" data-mode="strip" aria-selected="false"><span data-i18n="stage.strip">Franja</span></button>
-        <button type="button" role="tab" data-mode="single" aria-selected="false"><span data-i18n="stage.single">Individual</span></button>
+    <!-- Marco con los detalles de Funciones: sus líneas y un cuadrito en cada una de las 4 esquinas (CSS) -->
+    <div class="stage-frame">
+      <div class="stage" id="stage">
+        <!-- Gráficas reales del programa: app.js (hero) arma y turna las combinaciones de js/hero-combos.js -->
+        <div class="stage-screen" id="stageScreen"></div>
+      </div>
+      <!-- Barra pegada al marco, como la del programa: «en vivo» y los tres modos -->
+      <div class="stage-ctl mono">
+        <span class="stage-live"><span class="stage-dot" aria-hidden="true"></span><span data-i18n="stage.live">En vivo</span></span>
+        <div class="stage-modes" role="tablist" aria-label="Distribución" data-i18n-attr="aria-label:a11y.layout" id="stageSeg">
+          <button type="button" role="tab" data-mode="grid" aria-selected="true"><span data-i18n="stage.grid">Cuadrícula</span></button>
+          <button type="button" role="tab" data-mode="strip" aria-selected="false"><span data-i18n="stage.strip">Franja</span></button>
+          <button type="button" role="tab" data-mode="single" aria-selected="false"><span data-i18n="stage.single">Individual</span></button>
+        </div>
       </div>
     </div>
   </div>
@@ -162,14 +165,14 @@
       <article class="cell c-spectra">
         <div class="cell-head"><span class="num mono">01.</span><span class="chip-live mono" id="specName">Espectro</span></div>
         <button class="demo demo-spectra" id="specDemo" type="button" aria-label="Ver el siguiente espectro" data-i18n-attr="aria-label:feat.next">
-          <canvas id="specCanvas"></canvas>
-          <span class="spec-count mono"><b id="specIdx">01</b> / 37</span>
+          <span class="spec-screen" id="specScreen" aria-hidden="true"></span>
           <span class="spec-hint mono"><span data-i18n="feat.hint">Clic para cambiar</span><svg data-icon="arrowRight"></svg></span>
         </button>
         <div class="marquee mono" aria-hidden="true"><div class="marquee-track" id="marquee"></div></div>
         <div class="cell-copy">
           <h3 data-i18n="feat.1.t">30+ espectros de audio</h3>
           <p data-i18n="feat.1.d">Más de 30 espectros únicos para elegir.</p>
+          <a class="cell-link mono" href="#graficas"><span data-i18n="feat.1.all">Ver las 40 gráficas</span><svg data-icon="arrowRight"></svg></a>
         </div>
       </article>
 
@@ -343,6 +346,43 @@
           <button class="round-btn" id="tourNext" type="button" aria-label="Siguiente" data-i18n-attr="aria-label:a11y.next"><svg data-icon="arrowRight"></svg></button>
         </div>
       </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3b · GRÁFICAS
+     Explorador de todas las gráficas del programa, como su selector de gráficas: nombres a la izquierda (por tipo) y la
+     gráfica en grande a la derecha. Lo arma gallery() en public/landing/js/app.js con los datos de js/gallery.js y las
+     fotos de public/landing/gallery (las saca stills() de tools/visual-capture). -->
+<section class="sec" id="graficas">
+  <div class="wrap">
+    <header class="sec-head">
+      <p class="eyebrow mono"><span data-i18n="gal.eyebrow">Gráficas</span></p>
+      <h2 class="display h2 reveal"><span class="line"><span data-i18n="gal.t1">40 formas de</span></span><span class="line"><span data-i18n="gal.t2">ver tu música</span></span></h2>
+      <p class="sec-lead" data-i18n="gal.lead">Elige un nombre y mírala en grande: cada foto es la gráfica real del programa, con la misma canción y los colores de Hyro.</p>
+    </header>
+    <div class="gx" id="galExplorer">
+      <div class="gx-side">
+        <div class="gal-filters" id="galFilters" role="tablist" aria-label="Tipo de gráfica" data-i18n-attr="aria-label:a11y.galtype">
+          <button type="button" role="tab" aria-selected="true" data-cat="all"><span data-i18n="gal.all">Todas</span><small class="mono"></small></button>
+          <button type="button" role="tab" aria-selected="false" data-cat="meter"><span data-i18n="gal.meter">Medición</span><small class="mono"></small></button>
+          <button type="button" role="tab" aria-selected="false" data-cat="wave"><span data-i18n="gal.wave">Espectro y onda</span><small class="mono"></small></button>
+          <button type="button" role="tab" aria-selected="false" data-cat="gen"><span data-i18n="gal.gen">Generativas</span><small class="mono"></small></button>
+        </div>
+        <ul class="gx-list" id="galList" aria-label="Gráficas" data-i18n-attr="aria-label:a11y.gallist"></ul>
+      </div>
+      <figure class="gx-view">
+        <div class="gx-screen">
+          <img class="gx-img is-on" alt="" width="800" height="500" decoding="async">
+          <img class="gx-img" alt="" width="800" height="500" decoding="async">
+          <span class="gx-bar" aria-hidden="true"></span>
+        </div>
+        <figcaption class="gx-cap">
+          <span class="gx-meta mono"><b id="galIdx">01</b> / <span id="galTotal">40</span> · <span id="galType"></span></span>
+          <h3 class="gx-name" id="galName"></h3>
+          <p class="gx-desc" id="galDesc"></p>
+        </figcaption>
+      </figure>
     </div>
   </div>
 </section>
@@ -546,8 +586,8 @@
 <script src="/landing/js/icons.js?v=24"></script>
 <script src="/landing/js/audio.js?v=23"></script>
 <script src="/landing/js/visuals.js?v=23"></script>
-<script src="/landing/js/i18n.js?v=46"></script>
-<script src="/landing/js/app.js?v=51"></script>
+<script src="/landing/js/i18n.js?v=51"></script>
+<script src="/landing/js/app.js?v=67"></script>
 <!-- Sesión del cliente, precios, reseñas y newsletter (Supabase): único módulo que compila Vite en esta página -->
 <script type="module" src="/src/landing/main.ts"></script>
 </body>

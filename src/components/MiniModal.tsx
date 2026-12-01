@@ -30,12 +30,17 @@ export function MiniModal(props: {
   anchor?: HTMLElement | null;
   locked?: boolean;
   wide?: boolean;
+  /** Con `anchor`: a qué borde del botón se alinea (por defecto, el derecho). */
+  align?: "start" | "end";
+  placement?: "top" | "left" | "right";
   className?: string;
   bodyClassName?: string;
 }) {
   const present = usePresence(props.open);
+  const lastAnchor = useRef(props.anchor);
+  if (props.open) lastAnchor.current = props.anchor;
   if (!present) return null;
-  return <MiniModalBody {...props} closing={!props.open} />;
+  return <MiniModalBody {...props} anchor={lastAnchor.current} closing={!props.open} />;
 }
 
 function MiniModalBody({
@@ -47,6 +52,8 @@ function MiniModalBody({
   anchor,
   locked = false,
   wide = false,
+  align = "end",
+  placement,
   className,
   bodyClassName,
   closing,
@@ -59,6 +66,9 @@ function MiniModalBody({
   anchor?: HTMLElement | null;
   locked?: boolean;
   wide?: boolean;
+  /** Con `anchor`: a qué borde del botón se alinea (por defecto, el derecho). */
+  align?: "start" | "end";
+  placement?: "top" | "left" | "right";
   className?: string;
   bodyClassName?: string;
   closing: boolean;
@@ -98,18 +108,39 @@ function MiniModalBody({
       const w = el?.offsetWidth ?? 340;
       const h = el?.offsetHeight ?? 240;
       const below = r.bottom + 6;
-      const top = below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 6) : below;
-      const left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
-      setPos({ top, left });
+      const above = r.top - h - 6;
+      const right = r.right + 8;
+      const leftSide = r.left - w - 8;
+      const rightLimit = window.innerWidth - w - 8;
+      const bottomLimit = Math.max(8, window.innerHeight - h - 8);
+      const preferAbove = placement === "top" || (below > bottomLimit && r.top > window.innerHeight - r.bottom);
+      let top = preferAbove ? above : below;
+      let left = align === "start" ? r.left : r.right - w;
+      if (placement === "left" || placement === "right") {
+        const fitsLeft = leftSide >= 8;
+        const fitsRight = right <= rightLimit;
+        if (fitsLeft || fitsRight) {
+          left = fitsLeft && (placement === "left" || !fitsRight) ? leftSide : right;
+          top = r.top + (r.height - h) / 2;
+        } else {
+          left = r.left + (r.width - w) / 2;
+        }
+      }
+      top = Math.max(8, Math.min(top, bottomLimit));
+      left = Math.max(8, Math.min(left, rightLimit));
+      setPos((current) => current?.top === top && current.left === left ? current : { top, left });
     };
     place();
+    const observer = new ResizeObserver(place);
+    if (ref.current) observer.observe(ref.current);
     window.addEventListener("scroll", place, true);
     window.addEventListener("resize", place);
     return () => {
+      observer.disconnect();
       window.removeEventListener("scroll", place, true);
       window.removeEventListener("resize", place);
     };
-  }, [anchor]);
+  }, [anchor, align, placement]);
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "Escape") return;

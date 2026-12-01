@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { usePrefs } from "../lib/prefs";
 import { asset } from "../lib/asset";
-import { deleteReview, fetchDownloadUrl, fetchReview, markVersionSeen, platformName, releaseActivation, saveReview } from "../lib/account-data";
-import type { License, Product } from "../lib/account-data";
+import { cleanInstagram, deleteReview, fetchDownloadUrl, fetchReview, markVersionSeen, platformName, releaseActivation, saveReview } from "../lib/account-data";
+import type { License, Platform, Product } from "../lib/account-data";
 import { Button } from "./Button";
 import { MiniModal } from "./MiniModal";
 import { AppleIcon, WindowsIcon } from "./HugeIcons";
@@ -17,57 +17,63 @@ import { Delete02 } from "./animate-ui/icons/hugeicons/delete-02";
 
 type ReviewStatus = "idle" | "submitting" | "error" | "confirmDelete" | "deleting" | "deleteError";
 
-/* Un producto de la biblioteca: nombre y versión; instaladores | clave de activación; y la reseña del cliente abajo.
-   Se ve la clave en uso (o la más reciente); si hay más, "Ver todas" las abre en una mini ventana. La reseña se escribe en otra.
-   Las mini ventanas se abren pegadas al botón que las abre, como en el admin. */
+// el instalador de este equipo va primero
+const PLATFORMS: Platform[] = /Mac|iPhone|iPad/.test(navigator.userAgent) ? ["mac", "windows"] : ["windows", "mac"];
+
+// la clave con un guion cada cuatro caracteres (la guardada ya los trae; así sale igual aunque falten)
+const grouped = (key: string) => key.replace(/-/g, "").match(/.{1,4}/g)?.join("-") ?? key;
+
 export function ProductBoard({ product }: { product: Product }) {
-  const { c } = usePrefs();
+  const { c, lang } = usePrefs();
   const t = c.dashboard.product;
 
   const [photoFailed, setPhotoFailed] = useState(false);
   const [downloading, setDownloading] = useState<"windows" | "mac" | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
-  const [shownKeys, setShownKeys] = useState<Set<string>>(() => new Set());
+  const [shownPrimaryId, setShownPrimaryId] = useState<string | null>(null);
+  const [shownModalId, setShownModalId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<{ id: string; detail: boolean } | null>(null);
   const [keysAnchor, setKeysAnchor] = useState<HTMLElement | null>(null);
-  // «En uso»: mini ventana con el equipo donde está activada la clave. `where` dice desde dónde se abrió
-  // (la tarjeta o la ventana de «Ver todas»), para dibujarla dentro de esa ventana y que no la cierre
-  const [device, setDevice] = useState<{ item: License; anchor: HTMLElement; where: "main" | "mini" } | null>(null);
-  // liberar un equipo: primer clic pide confirmar, el segundo libera
+  const [expandedKeyId, setExpandedKeyId] = useState<string | null>(null);
   const [released, setReleased] = useState<Set<string>>(() => new Set());
-  const [confirmRelease, setConfirmRelease] = useState<string | null>(null);
-  const [releasing, setReleasing] = useState<string | null>(null);
-  const [releaseError, setReleaseError] = useState<{ id: string; text: string } | null>(null);
+  const [releaseTarget, setReleaseTarget] = useState<{ id: string; anchor: HTMLButtonElement } | null>(null);
+  const [releasing, setReleasing] = useState(false);
+  const [releaseError, setReleaseError] = useState<string | null>(null);
 
   const [reviewAnchor, setReviewAnchor] = useState<HTMLElement | null>(null);
-  const [saved, setSaved] = useState({ rating: 0, comment: "" });
+  const [saved, setSaved] = useState({ rating: 0, comment: "", instagram: "" });
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [comment, setComment] = useState("");
+  const [instagram, setInstagram] = useState("");
+  // lo que escribió no es un usuario de Instagram (y no está vacío)
+  const igInvalid = instagram.trim() !== "" && !cleanInstagram(instagram);
   const [reviewStatus, setReviewStatus] = useState<ReviewStatus>("idle");
   const [reviewNotice, setReviewNotice] = useState<"saved" | "deleted" | null>(null);
 
-  // la que está activada primero; las demás de la más reciente a la más antigua
-  const keys = product.licenses
-    .map((l) => (released.has(l.id) ? { ...l, inUse: false, activation: null } : l))
-    .sort((a, b) => Number(b.inUse) - Number(a.inUse));
-  const license = keys[0];
-  // en la mini ventana, las claves agrupadas por plan: el nombre del plan una sola vez
+  const keys = product.licenses.map((l) =>
+    released.has(l.id) ? { ...l, inUse: false, activation: null } : l,
+  );
+  const primaryKey = keys.find((item) => item.inUse) ?? keys[0];
+  const releaseKey = keys.find((item) => item.id === releaseTarget?.id);
   const groups = keys.reduce<{ planId: License["planId"]; items: License[] }[]>((acc, item) => {
     const group = acc.find((g) => g.planId === item.planId);
     if (group) group.items.push(item);
     else acc.push({ planId: item.planId, items: [item] });
     return acc;
   }, []);
+  groups.sort((a, b) => Number(b.planId === "personal") - Number(a.planId === "personal"));
 
   useEffect(() => {
     if (product.hasUnseenVersion) markVersionSeen(product.id);
     fetchReview(product.id)
       .then((review) => {
         if (!review) return;
-        setSaved({ rating: review.rating, comment: review.comment });
+        setSaved({ rating: review.rating, comment: review.comment, instagram: review.instagram });
         setRating(review.rating);
         setComment(review.comment);
+        setInstagram(review.instagram);
       })
       .catch(() => {});
   }, [product.id, product.hasUnseenVersion]);
@@ -90,148 +96,159 @@ export function ProductBoard({ product }: { product: Product }) {
     }
   };
 
-  const openDevice = (item: License, where: "main" | "mini", anchor: HTMLElement) =>
-    setDevice((cur) => (cur && cur.item.id === item.id && cur.where === where ? null : { item, anchor, where }));
-
-  const toggleShown = (id: string) =>
-    setShownKeys((cur) => {
-      const next = new Set(cur);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-
-  const onCopy = (item: License) => {
-    navigator.clipboard?.writeText(item.key).then(() => {
+  const onCopy = async (item: License, detail: boolean) => {
+    setCopyError(null);
+    try {
+      await navigator.clipboard.writeText(grouped(item.key));
       setCopiedId(item.id);
       setTimeout(() => setCopiedId((cur) => (cur === item.id ? null : cur)), 2000);
-    });
-  };
-
-  const onRelease = async (item: License) => {
-    if (!item.activation) return;
-    if (confirmRelease !== item.id) return setConfirmRelease(item.id);
-    setReleasing(item.id);
-    setReleaseError(null);
-    try {
-      await releaseActivation(item.activation.id);
-      setReleased((cur) => new Set(cur).add(item.id));
-      setConfirmRelease(null);
-      setDevice(null);
-    } catch (err) {
-      const limit = err instanceof Error && err.message === "release_limit";
-      setReleaseError({ id: item.id, text: limit ? t.releaseLimit : t.releaseError });
-    } finally {
-      setReleasing(null);
+    } catch {
+      setCopyError({ id: item.id, detail });
     }
   };
 
-  // en qué equipo está activada la clave (equipo y sistema en filas)
-  const deviceInfo = (item: License) =>
-    item.activation && (
-      <div className="key-device">
-        <dl className="key-device__info">
-          <div>
-            <dt>{t.device}</dt>
-            <dd>{item.activation.deviceName || t.unknownDevice}</dd>
-          </div>
-          {item.activation.platform && (
-            <div>
-              <dt>{t.system}</dt>
-              <dd>
-                {item.activation.platform === "darwin" ? <AppleIcon width={13} height={13} /> : item.activation.platform === "win32" ? <WindowsIcon width={13} height={13} /> : null}
-                {platformName(item.activation.platform)}
-              </dd>
-            </div>
-          )}
-        </dl>
-        {releaseError?.id === item.id && (
-          <span className="key-device__error" role="alert">
-            {releaseError.text}
-          </span>
-        )}
-      </div>
-    );
+  const closeRelease = () => {
+    if (document.activeElement?.closest(".lib-release-modal")) releaseTarget?.anchor.focus({ preventScroll: true });
+    setReleaseTarget(null);
+  };
 
-  // liberar el equipo: va en la barra de arriba de la mini ventana
-  const releaseButton = (item: License) => (
-    <button
-      type="button"
-      className="key-device__release"
-      data-confirm={confirmRelease === item.id}
-      disabled={releasing === item.id}
-      onClick={() => onRelease(item)}
-      onBlur={() => setConfirmRelease((cur) => (cur === item.id && releasing !== item.id ? null : cur))}
-    >
-      {releasing === item.id ? t.releasing : confirmRelease === item.id ? t.releaseConfirm : t.release}
-    </button>
-  );
+  const onRelease = async () => {
+    if (releasing || !releaseTarget || !releaseKey?.activation) return;
+    setReleasing(true);
+    setReleaseError(null);
+    try {
+      await releaseActivation(releaseKey.activation.id);
+      const focus = document.activeElement;
+      if (focus === document.body || focus?.closest(".lib-release-modal")) {
+        releaseTarget.anchor.closest("li")?.querySelector<HTMLElement>(".key-field__copy")?.focus({ preventScroll: true });
+      }
+      setReleased((cur) => new Set(cur).add(releaseKey.id));
+      setReleaseTarget(null);
+    } catch (err) {
+      const limit = err instanceof Error && err.message === "release_limit";
+      setReleaseError(limit ? t.releaseLimit : t.releaseError);
+    } finally {
+      setReleasing(false);
+    }
+  };
 
-  // la mini ventana de «En uso» (la misma para la tarjeta y para la lista de «Ver todas»)
-  const deviceModal = (where: "main" | "mini") =>
-    device?.where === where && (
-      <MiniModal open anchor={device.anchor} onClose={() => setDevice(null)} title={t.inUse} className="mini-modal--sm" action={releaseButton(device.item)}>
-        {deviceInfo(device.item)}
-      </MiniModal>
-    );
+  const planName = (item: License) => c.buy.plans[item.planId]?.name ?? item.planId;
 
-  // en la lista de «Ver todas»: «En uso» como texto pequeño que abre la misma mini ventana
-  const inUseTag = (item: License) => {
-    if (!item.inUse) return null;
-    if (!item.activation) return <span className="key-status">{t.inUse}</span>;
-    const open = device?.where === "mini" && device.item.id === item.id;
+  const keyField = (item: License, detail = false) => {
+    const shown = (detail ? shownModalId : shownPrimaryId) === item.id;
+    const setShown = detail ? setShownModalId : setShownPrimaryId;
+    const copied = copiedId === item.id;
+    const expanded = expandedKeyId === item.id;
+    const formatted = grouped(item.key);
+    const ending = detail && formatted.length > 4 ? formatted.slice(-4) : "";
+    const masked = formatted.slice(0, formatted.length - ending.length).replace(/[^-]/g, "•").replace(/-/g, " ") + ending;
     return (
-      <button
-        type="button"
-        className="key-status key-status--btn"
-        data-mini-trigger
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        title={t.showDevice}
-        onClick={(e) => openDevice(item, "mini", e.currentTarget)}
-      >
-        {t.inUse}
-        <ArrowDown01 size={12} className="key-status__chev" />
-      </button>
+      <>
+        <div className="key-field">
+          {detail && (
+            <span className="key-field__used" data-used={item.inUse} title={item.inUse ? t.inUse : t.available}>
+              <Check size={10} strokeWidth={3} aria-hidden="true" />
+              <span className="sr-only">{item.inUse ? t.inUse : t.available}</span>
+            </span>
+          )}
+          <button type="button" className="key-field__eye" title={shown ? t.hideKey : t.showKey}
+            aria-label={shown ? t.hideKey : t.showKey} aria-pressed={shown}
+            onClick={() => setShown(shown ? null : item.id)}>
+            {shown ? <EyeOff size={18} /> : <View size={18} />}
+          </button>
+          <code className="key-field__value" data-hidden={!shown} aria-hidden={!shown}>
+            {shown ? formatted : masked}
+          </code>
+          {detail && (
+            <button
+              type="button"
+              className="key-field__expand"
+              aria-expanded={expanded}
+              aria-controls={`key-detail-${item.id}`}
+              aria-label={`${c.dashboard.library.viewDetails}. ${t.keyEnding(formatted.slice(-4))}`}
+              disabled={releasing}
+              onClick={() => {
+                setExpandedKeyId(expanded ? null : item.id);
+                setReleaseTarget(null);
+              }}
+            >
+              <ArrowDown01 size={18} aria-hidden="true" />
+            </button>
+          )}
+          <Button variant="ghost" size="sm" className="key-field__copy" aria-label={copied ? t.copied : t.copyKey} title={copied ? t.copied : t.copyKey} onClick={() => onCopy(item, detail)}>
+            {copied ? <Check size={16} /> : <Copy01 size={16} />}
+            {!detail && <span>{copied ? t.copied : t.copy}</span>}
+          </Button>
+        </div>
+        {copyError?.id === item.id && copyError.detail === detail && <p className="key-error" role="alert">{t.copyError}</p>}
+      </>
     );
   };
 
-  // píldora con el ojo, la clave (oculta hasta pedirla), si está en uso y copiar
-  const keyField = (item: License, withStatus = false) => {
-    const shown = shownKeys.has(item.id);
-    const copied = copiedId === item.id;
+  // «Liberar equipo» (pide confirmar)
+  const releaseButton = (item: License) =>
+    item.activation && (
+      <button
+        type="button"
+        className="key-release"
+        data-mini-trigger
+        aria-haspopup="dialog"
+        aria-expanded={releaseTarget?.id === item.id}
+        disabled={releasing}
+        onClick={(event) => {
+          if (releaseTarget?.id === item.id) return closeRelease();
+          setReleaseError(null);
+          setReleaseTarget({ id: item.id, anchor: event.currentTarget });
+        }}
+      >
+        {t.release}
+      </button>
+    );
+
+  const licenseDetails = (item: License) => {
+    const activation = item.activation;
+    const system = activation && platformName(activation.platform);
+    const lastSeen = activation && new Date(activation.lastSeenAt);
     return (
-      <div className="key-field">
-        <AnimateIcon animateOnHover asChild>
-          <button type="button" className="key-field__eye" aria-label={shown ? t.hideKey : t.showKey} aria-pressed={shown} onClick={() => toggleShown(item.id)}>
-            {shown ? <EyeOff size={16} /> : <View size={16} />}
-          </button>
-        </AnimateIcon>
-        <code className="key-field__key">{shown ? item.key : "•".repeat(item.key.replace(/-/g, "").length)}</code>
-        {withStatus && inUseTag(item)}
-        <AnimateIcon animateOnHover asChild>
-          <button type="button" className="key-field__copy" onClick={() => onCopy(item)} data-copied={copied}>
-            {copied ? <Check size={15} /> : <Copy01 size={15} />}
-            <span aria-live="polite">{copied ? t.copied : t.copy}</span>
-          </button>
-        </AnimateIcon>
+      <div className="key-detail">
+        {!item.inUse && <p className="key-detail__available">{t.available}</p>}
+        {activation && (
+          <>
+            <dl className="key-detail__meta">
+              <div><dt>{t.device}</dt><dd>{activation.deviceName || t.unknownDevice}</dd></div>
+              {lastSeen && !Number.isNaN(lastSeen.getTime()) && (
+                <div>
+                  <dt>{t.lastSeen}</dt>
+                  <dd><time dateTime={activation.lastSeenAt}>{lastSeen.toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" })}</time></dd>
+                </div>
+              )}
+              {system && <div><dt>{t.system}</dt><dd>{system}</dd></div>}
+            </dl>
+            {releaseButton(item)}
+          </>
+        )}
       </div>
     );
   };
 
   const toggleReview = (el: HTMLElement) => {
     if (reviewAnchor) return setReviewAnchor(null);
+    setKeysAnchor(null);
+    setReleaseTarget(null);
     setRating(saved.rating);
     setComment(saved.comment);
+    setInstagram(saved.instagram);
     setReviewStatus("idle");
     setReviewAnchor(el);
   };
 
   const onSubmitReview = async () => {
-    if (rating === 0) return;
+    if (rating === 0 || igInvalid) return;
     setReviewStatus("submitting");
     try {
-      const review = await saveReview(product.id, rating, comment);
-      setSaved({ rating: review.rating, comment: review.comment });
+      const review = await saveReview(product.id, rating, comment, instagram);
+      setSaved({ rating: review.rating, comment: review.comment, instagram: review.instagram });
+      setInstagram(review.instagram);
       setReviewStatus("idle");
       setReviewAnchor(null);
       setReviewNotice("saved");
@@ -244,9 +261,10 @@ export function ProductBoard({ product }: { product: Product }) {
     setReviewStatus("deleting");
     try {
       await deleteReview(product.id);
-      setSaved({ rating: 0, comment: "" });
+      setSaved({ rating: 0, comment: "", instagram: "" });
       setRating(0);
       setComment("");
+      setInstagram("");
       setReviewStatus("idle");
       setReviewAnchor(null);
       setReviewNotice("deleted");
@@ -260,157 +278,181 @@ export function ProductBoard({ product }: { product: Product }) {
   const confirming = reviewStatus === "confirmDelete" || reviewStatus === "deleting";
 
   return (
-    <article className="lib-product">
-      <header className="lib-product__head">
-        <span className="lib-product__thumb">
+    <article className="lib-product" aria-labelledby={`product-${product.id}`}>
+      <header className="lib-product__header">
+        <div className="lib-product__identity">
           <img
+            className="lib-product__image"
             src={product.image && !photoFailed ? asset(product.image) : "/landing/img/favicon.png?v=2"}
             alt=""
             decoding="async"
             onError={() => setPhotoFailed(true)}
           />
-        </span>
-        <div className="lib-product__info">
-          <h2 className="lib-product__name">
-            {product.name}
-            {product.hasUnseenVersion && <span className="lib-card__badge">Nueva versión</span>}
-          </h2>
-          <span className="lib-product__version">
-            {t.version} {product.version}
-          </span>
-        </div>
-        <span className="verified-badge">{t.verifiedBadge}</span>
-      </header>
-
-      <div className="lib-product__grid">
-        <section className="lib-product__block" aria-labelledby={`dl-${product.id}`}>
-          <h3 className="lib-product__title" id={`dl-${product.id}`}>
-            {t.downloads}
-          </h3>
-          <div className="lib-product__downloads">
-            <Button variant="ghost" size="sm" onClick={() => onDownload("windows")} loading={downloading === "windows"} disabled={downloading !== null}>
-              {downloading !== "windows" && <WindowsIcon width={16} height={16} />}
-              {t.downloadWindows}
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => onDownload("mac")} loading={downloading === "mac"} disabled={downloading !== null}>
-              {downloading !== "mac" && <AppleIcon width={16} height={16} />}
-              {t.downloadMac}
-            </Button>
-          </div>
-          {downloadError && (
-            <p className="auth__msg" data-tone="error">
-              {downloadError}
+          <div>
+            <h2 className="lib-product__name" id={`product-${product.id}`}>{product.name}</h2>
+            <p className="lib-product__version">
+              {t.version} {product.version}
+              {product.hasUnseenVersion && <span className="lib-product__new">{t.newVersion}</span>}
             </p>
-          )}
+          </div>
+        </div>
+      </header>
+      <div className="lib-product__tools">
+        <section className="lib-install" aria-labelledby={`install-${product.id}`}>
+          <h3 className="lib-product__label" id={`install-${product.id}`}>{t.downloads}</h3>
+          <div className="lib-install__buttons">
+            {PLATFORMS.map((platform) => {
+              const Logo = platform === "windows" ? WindowsIcon : AppleIcon;
+              return (
+                <Button
+                  key={platform}
+                  variant="soft"
+                  size="sm"
+                  aria-label={platform === "windows" ? t.downloadWindows : t.downloadMac}
+                  onClick={() => onDownload(platform)}
+                  loading={downloading === platform}
+                  disabled={downloading !== null}
+                >
+                  {downloading !== platform && <Logo width={17} height={17} />}
+                  {platform === "windows" ? t.downloadWindows : t.downloadMac}
+                </Button>
+              );
+            })}
+          </div>
+          {downloadError && <p className="auth__msg" data-tone="error" role="alert">{downloadError}</p>}
         </section>
 
-        {license && (
-          <section className="lib-product__block" aria-labelledby={`key-${product.id}`}>
-            <div className="lib-product__title-row">
-              <h3 className="lib-product__title" id={`key-${product.id}`}>
-                {t.license}
-              </h3>
-            </div>
-            <div className="lib-product__keys">
-              {keyField(license)}
-              {product.licenses.length > 1 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  data-mini-trigger
-                  aria-haspopup="dialog"
-                  aria-expanded={Boolean(keysAnchor)}
-                  onClick={(e) => {
-                    const el = e.currentTarget;
-                    setKeysAnchor((cur) => (cur ? null : el));
-                  }}
-                >
-                  {t.viewAllKeys}
-                </Button>
-              )}
-              {license.inUse && license.activation && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  data-mini-trigger
-                  aria-haspopup="dialog"
-                  aria-expanded={device?.where === "main"}
-                  onClick={(e) => openDevice(license, "main", e.currentTarget)}
-                >
-                  {t.inUse}
-                </Button>
-              )}
+        {primaryKey && (
+          <section className="lib-activation" aria-labelledby={`key-${product.id}`}>
+            <h3 className="lib-product__label lib-activation__label" id={`key-${product.id}`}>
+              {t.license}
+              {keys.length > 1 && <span>{c.dashboard.purchases.planLabel(planName(primaryKey))}</span>}
+            </h3>
+            <div className="lib-activation__license">
+              {keyField(primaryKey)}
+              <Button
+                variant="soft"
+                size="sm"
+                data-mini-trigger
+                aria-haspopup="dialog"
+                aria-expanded={Boolean(keysAnchor)}
+                disabled={releasing}
+                onClick={(event) => {
+                  if (keysAnchor) {
+                    setKeysAnchor(null);
+                    setReleaseTarget(null);
+                    return;
+                  }
+                  setReviewAnchor(null);
+                  setExpandedKeyId(null);
+                  setShownModalId(null);
+                  setReleaseTarget(null);
+                  setCopyError(null);
+                  setKeysAnchor(event.currentTarget);
+                }}
+              >
+                {keys.length > 1 ? t.viewKeys(keys.length) : c.dashboard.library.viewDetails}
+              </Button>
             </div>
           </section>
         )}
       </div>
-
-      <section className="lib-product__block lib-product__review" aria-labelledby={`rv-${product.id}`}>
-        <div className="lib-product__review-body">
-          <h3 className="lib-product__title" id={`rv-${product.id}`}>
-            {t.myReview}
-          </h3>
-          {saved.rating > 0 ? (
-            <div className="lib-product__review-text">
-              <span className="lib-product__rating" role="img" aria-label={`${saved.rating} / 5`}>
-                {[1, 2, 3, 4, 5].map((value) => (
-                  <Star key={value} size={14} fill="currentColor" stroke="none" data-on={value <= saved.rating} />
-                ))}
-              </span>
-              {saved.comment && <p className="lib-product__comment">{saved.comment}</p>}
-            </div>
-          ) : (
-            <p className="lib-product__comment">{t.noReview}</p>
-          )}
-          {reviewNotice && (
-            <p className="lib-product__saved" role="status">
-              {reviewNotice === "deleted" ? t.reviewDeleted : t.reviewSuccess}
-            </p>
-          )}
-        </div>
-        <Button variant="ghost" size="sm" data-mini-trigger aria-expanded={Boolean(reviewAnchor)} onClick={(e) => toggleReview(e.currentTarget)}>
-          {saved.rating > 0 ? t.edit : t.addReview}
-        </Button>
-      </section>
+      {primaryKey && (
+        <MiniModal
+          open={Boolean(keysAnchor)}
+          anchor={keysAnchor}
+          locked={releasing}
+          onClose={() => {
+            if (document.activeElement?.closest(".lib-keys-modal")) keysAnchor?.focus({ preventScroll: true });
+            setKeysAnchor(null);
+            setReleaseTarget(null);
+          }}
+          title={keys.length > 1 ? t.licenses : t.license}
+          className="lib-keys-modal"
+          placement="left"
+          wide
+        >
+          <div className="lib-keys">
+            {groups.map((group) => (
+              <div className="key-group" key={group.planId}>
+                <h3 className="lib-product__label">{planName(group.items[0])}</h3>
+                <ul className="key-list" role="list">
+                  {group.items.map((item) => (
+                    <li key={item.id}>
+                      {keyField(item, true)}
+                      <div id={`key-detail-${item.id}`} hidden={expandedKeyId !== item.id}>
+                        {expandedKeyId === item.id && licenseDetails(item)}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <MiniModal
+            open={Boolean(keysAnchor && releaseTarget && releaseKey?.activation)}
+            anchor={releaseTarget?.anchor}
+            title={t.releaseTitle}
+            onClose={closeRelease}
+            locked={releasing}
+            className="lib-release-modal"
+            placement="right"
+            footer={
+              <>
+                <Button variant="ghost" size="sm" disabled={releasing} onClick={closeRelease}>{t.releaseCancel}</Button>
+                <button type="button" className="key-release key-release--confirm" disabled={releasing} onClick={onRelease}>
+                  {releasing ? t.releasing : t.release}
+                </button>
+              </>
+            }
+          >
+            <p className="review-form__desc">{t.releaseDescription(product.name)}</p>
+            {releaseError && <p className="key-error" role="alert">{releaseError}</p>}
+          </MiniModal>
+          <span className="sr-only" role="status">{copiedId ? t.copied : ""}</span>
+        </MiniModal>
+      )}
+      <span className="sr-only" role="status">{!keysAnchor && copiedId ? t.copied : ""}</span>
 
       {product.changelog && (
-        <section className="lib-product__block">
-          <h3 className="lib-product__title">{t.changelog}</h3>
-          <p className="lib-product__comment">{product.changelog}</p>
-        </section>
+        <details className="lib-news">
+          <summary>{t.changelog}<ArrowDown01 size={18} /></summary>
+          <p>{product.changelog}</p>
+        </details>
       )}
 
-      {deviceModal("main")}
-
-      <MiniModal
-        open={Boolean(keysAnchor)}
-        anchor={keysAnchor}
-        onClose={() => {
-          setKeysAnchor(null);
-          setDevice((cur) => (cur?.where === "mini" ? null : cur));
-        }}
-        title={t.licenses}
-        bodyClassName="mini-keys"
+      <button
+        type="button"
+        className="lib-review"
+        data-mini-trigger
+        aria-haspopup="dialog"
+        aria-expanded={Boolean(reviewAnchor)}
+        aria-label={saved.rating ? t.edit : t.addReview}
+        onClick={(e) => toggleReview(e.currentTarget)}
       >
-        {/* dentro de esta ventana, para que un clic en el detalle no la cierre */}
-        {deviceModal("mini")}
-        <ul className="mini-keys__list">
-          {groups.map((group) => (
-            <li key={group.planId} className="mini-keys__group">
-              <span className="mini-keys__plan">{c.buy.plans[group.planId]?.name ?? group.planId}</span>
-              {group.items.map((item) => (
-                <div key={item.id} className="mini-keys__item">
-                  {keyField(item, true)}
-                </div>
+        <span className="lib-review__heading">
+          <span className="lib-review__title">{saved.rating ? t.myReview : t.reviewCta}</span>
+          {saved.rating > 0 && (
+            <span className="lib-review__rating" role="img" aria-label={`${saved.rating} / 5`}>
+              {[1, 2, 3, 4, 5].map((value) => (
+                <Star key={value} size={15} fill="currentColor" stroke="none" data-on={value <= saved.rating} />
               ))}
-            </li>
-          ))}
-        </ul>
-      </MiniModal>
+            </span>
+          )}
+        </span>
+        {saved.comment && <span className="lib-review__comment">{saved.comment}</span>}
+        {saved.instagram && <span className="lib-review__instagram">@{saved.instagram}</span>}
+        {reviewNotice && <span className="lib-review__notice" aria-hidden="true">{reviewNotice === "deleted" ? t.reviewDeleted : t.reviewSuccess}</span>}
+      </button>
+      <span className="sr-only" role="status">
+        {reviewNotice && (reviewNotice === "deleted" ? t.reviewDeleted : t.reviewSuccess)}
+      </span>
 
       <MiniModal
         open={Boolean(reviewAnchor)}
         anchor={reviewAnchor}
+        placement="top"
+        className="lib-review-modal"
         onClose={() => setReviewAnchor(null)}
         locked={busy}
         title={t.reviewTitle}
@@ -430,12 +472,14 @@ export function ProductBoard({ product }: { product: Product }) {
           ) : (
             <>
               {saved.rating > 0 && (
-                <button type="button" className="review-form__delete" disabled={busy} onClick={() => setReviewStatus("confirmDelete")}>
-                  <Delete02 size={14} />
-                  {t.deleteReview}
-                </button>
+                <AnimateIcon animateOnHover asChild>
+                  <button type="button" className="review-form__delete" disabled={busy} onClick={() => setReviewStatus("confirmDelete")}>
+                    <Delete02 size={16} />
+                    {t.deleteReview}
+                  </button>
+                </AnimateIcon>
               )}
-              <Button size="sm" disabled={rating === 0} loading={reviewStatus === "submitting"} onClick={onSubmitReview}>
+              <Button size="sm" disabled={rating === 0 || igInvalid} loading={reviewStatus === "submitting"} onClick={onSubmitReview}>
                 {reviewStatus === "submitting" ? t.submitting : t.submitReview}
               </Button>
             </>
@@ -443,28 +487,54 @@ export function ProductBoard({ product }: { product: Product }) {
         }
       >
         <div className="review-form">
-          <div className="review-form__intro">
-            <p className="review-form__desc">{t.reviewSubtitle}</p>
-            <div className="stars" role="radiogroup" aria-label={t.ratingLabel} onPointerLeave={() => setHoverRating(0)}>
-              {[1, 2, 3, 4, 5].map((value) => (
-                <AnimateIcon key={value} animateOnHover asChild>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={value === rating}
-                    aria-label={`${value} / 5`}
-                    data-active={value <= shownRating}
-                    onPointerEnter={() => setHoverRating(value)}
-                    onClick={() => setRating(value)}
-                  >
-                    <Star size={18} fill="currentColor" stroke="none" />
-                  </button>
-                </AnimateIcon>
-              ))}
-            </div>
+          <p className="review-form__desc">{t.reviewSubtitle}</p>
+          <div className="stars" role="radiogroup" aria-label={t.ratingLabel} onPointerLeave={() => setHoverRating(0)}>
+            {[1, 2, 3, 4, 5].map((value) => (
+              <AnimateIcon key={value} animateOnHover asChild>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={value === rating}
+                  aria-label={`${value} / 5`}
+                  data-active={value <= shownRating}
+                  onPointerEnter={() => setHoverRating(value)}
+                  onClick={() => setRating(value)}
+                >
+                  <Star size={22} fill="currentColor" stroke="none" />
+                </button>
+              </AnimateIcon>
+            ))}
           </div>
 
-          <textarea aria-label={t.commentLabel} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t.commentPlaceholder} />
+          <textarea
+            aria-label={t.commentLabel}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder={t.commentPlaceholder}
+            maxLength={600}
+          />
+
+          {/* opcional: en la web se muestra su @ y lleva a su perfil (así se dan a conocer los productores) */}
+          <div className="review-form__ig">
+            <span className="field__control review-form__ig-field" data-invalid={igInvalid}>
+              <b aria-hidden="true">@</b>
+              <input
+                type="text"
+                aria-label={t.instagramLabel}
+                aria-invalid={igInvalid}
+                aria-describedby={igInvalid ? `review-instagram-error-${product.id}` : undefined}
+                inputMode="text"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={60}
+                value={instagram.replace(/^@/, "")}
+                onChange={(e) => setInstagram(e.target.value)}
+                placeholder={t.instagramPlaceholder}
+              />
+            </span>
+            {igInvalid && <span className="review-form__ig-hint" id={`review-instagram-error-${product.id}`}>{t.instagramInvalid}</span>}
+          </div>
 
           {(reviewStatus === "error" || reviewStatus === "deleteError") && (
             <p className="auth__msg" data-tone="error">

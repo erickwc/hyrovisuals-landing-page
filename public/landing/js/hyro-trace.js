@@ -112,7 +112,9 @@ function buildPaths(ops, nums) {
   return paths;
 }
 
-export function parseTrace(buffer) {
+/* Lo pesado de leer una grabación (los números de cada cuadro), sin nada de la página: corre en trace-worker.js
+   para que la página no se trabe al preparar la siguiente combinación o al cambiar de tema. */
+export function decodeTrace(buffer) {
   const data = new Uint8Array(buffer);
   const headLength = new DataView(buffer).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(data.subarray(4, 4 + headLength)));
@@ -140,7 +142,16 @@ export function parseTrace(buffer) {
     for (let i = 0; i < length; i++) if (ops[a + i] !== ops[b + i]) { equal = 0; break; }
     same[f] = equal;
   }
-  return { ...head, ops, nums, kinds, same, sheetData, sheets: [], mix: new Float32Array(longest), paths: buildPaths(pathOps, pathNums), frameOps: Uint32Array.from(head.frameOps), frameNums: Uint32Array.from(head.frameNums) };
+  return { ...head, ops, nums, kinds, same, longest, sheetData, pathOps, pathNums, frameOps: Uint32Array.from(head.frameOps), frameNums: Uint32Array.from(head.frameNums) };
+}
+
+/* Lo que solo se puede hacer en la página: las curvas (Path2D) y el espacio para mezclar dos cuadros. */
+function finishTrace({ pathOps, pathNums, longest, ...trace }) {
+  return { ...trace, sheets: [], mix: new Float32Array(longest), paths: buildPaths(pathOps, pathNums) };
+}
+
+export function parseTrace(buffer) {
+  return finishTrace(decodeTrace(buffer));
 }
 
 export async function loadSheets(trace) {
@@ -149,13 +160,57 @@ export async function loadSheets(trace) {
   return trace;
 }
 
-export async function loadTrace(url, signal) {
+/* Descarga, descomprime y decodifica (en el trabajador o, si no hay, aquí). */
+export async function fetchDecoded(url, signal) {
   const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`No se pudo cargar ${url}`);
   const zipped = await response.arrayBuffer();
-  const trace = parseTrace(await unzip(zipped));
-  trace.bytes = zipped.byteLength;
-  return loadSheets(trace);
+  const decoded = decodeTrace(await unzip(zipped));
+  decoded.bytes = zipped.byteLength;
+  return decoded;
+}
+// los arreglos que viajan del trabajador a la página sin copiarse
+export const transferablesOf = (d) => [...new Set([d.ops.buffer, d.nums.buffer, d.kinds.buffer, d.same.buffer, d.pathNums.buffer, d.frameOps.buffer, d.frameNums.buffer])];
+
+/* Un solo trabajador para todas las grabaciones. Si el navegador no lo puede crear (sin módulos en trabajadores),
+   se decodifica en la página como antes. Lleva la misma versión (?v=) que este archivo. */
+let worker = null, workerFailed = typeof Worker === "undefined", nextJob = 0;
+const jobs = new Map();
+function traceWorker() {
+  if (worker || workerFailed) return worker;
+  try {
+    const here = new URL(import.meta.url);
+    worker = new Worker(new URL("./trace-worker.js" + here.search, here), { type: "module" });
+    worker.onmessage = ({ data }) => {
+      const job = jobs.get(data.id);
+      if (!job) return;
+      jobs.delete(data.id);
+      if (data.error) job.no(new Error(data.error)); else job.ok(data.trace);
+    };
+    // no arrancó (navegador sin módulos en trabajadores): lo pendiente y lo que venga se decodifica en la página
+    worker.onerror = (event) => {
+      event.preventDefault();
+      workerFailed = true; worker = null;
+      const pending = [...jobs.values()]; jobs.clear();
+      pending.forEach((job) => job.here());
+    };
+  } catch (error) {
+    workerFailed = true; worker = null;
+  }
+  return worker;
+}
+
+export async function loadTrace(url, signal) {
+  const absolute = new URL(url, location.href).href;
+  const w = signal ? null : traceWorker();
+  const decoded = w
+    ? await new Promise((ok, no) => {
+      const id = nextJob++;
+      jobs.set(id, { ok, no, here: () => fetchDecoded(absolute).then(ok, no) });
+      w.postMessage({ id, url: absolute });
+    })
+    : await fetchDecoded(absolute, signal);
+  return loadSheets(finishTrace(decoded));
 }
 
 function makeGradient(c, g, strings) {
@@ -260,10 +315,13 @@ export function drawFrame(c, trace, frame, k, gradients, between = 0, ox = 0, oy
 
 /* Dibuja una grabación llenando su canvas (sin deformarla). Los últimos cuadros se funden con los primeros. */
 export class TracePlayer {
-  constructor(canvas, trace, { contain = false } = {}) {
+  constructor(canvas, trace, { contain = false, zoom = null } = {}) {
     this.canvas = canvas;
     this.trace = trace;
     this.contain = contain; // true: se ve completa; false: llena el módulo y recorta los lados
+    // zoom fijo (p. ej. 1) cuando ningún contenedor la escala: no se mide en cada cuadro, y una animación con
+    // transform (la que lleva una gráfica a su nuevo lugar) no obliga a cambiar el tamaño del canvas a cada paso
+    this.zoom = zoom;
     this.c = canvas.getContext("2d");
     this.blend = trace.overlap ? document.createElement("canvas") : null;
     this.blendC = this.blend ? this.blend.getContext("2d") : null;
@@ -275,7 +333,7 @@ export class TracePlayer {
     const cw = canvas.clientWidth, ch = canvas.clientHeight;
     if (cw < 4 || ch < 4) return false;
     // si un contenedor la escala (celular o acercar), se redibuja a ese tamaño en vez de agrandar la imagen
-    const zoom = Math.max(0.5, Math.min(4, canvas.getBoundingClientRect().width / cw));
+    const zoom = this.zoom ?? Math.max(0.5, Math.min(4, canvas.getBoundingClientRect().width / cw));
     const res = Math.min(4, Math.min(window.devicePixelRatio || 1, 2) * zoom);
     const w = Math.max(1, Math.round(cw * res)), h = Math.max(1, Math.round(ch * res));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }

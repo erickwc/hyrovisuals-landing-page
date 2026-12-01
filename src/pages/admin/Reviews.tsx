@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchAllReviews, toggleReviewHidden, type AllReviewRow } from "../../lib/admin-data";
+import { fetchAllReviews, saveReviewOrder, toggleReviewHidden, webReviewOrder, type AllReviewRow } from "../../lib/admin-data";
 import { SelectField } from "./SelectField";
 import { formatDate } from "./periods";
-import { Pager, TableSearch } from "./shared";
+import { ClientCell, Pager, TableSearch } from "./shared";
+import { Button } from "../../components/Button";
+import { ArrowDown01 } from "../../components/animate-ui/icons/hugeicons/arrow-down-01";
 import { Star } from "../../components/animate-ui/icons/hugeicons/star";
 import { MessageSquareText } from "../../components/animate-ui/icons/hugeicons/message-square-text";
 import { EyeOff } from "../../components/animate-ui/icons/hugeicons/eye-off";
@@ -124,6 +126,8 @@ export function Reviews() {
           </div>
         </div>
 
+        {status === "ready" && <ReviewOrderBoard rows={rows} onSaved={load} />}
+
         <div className="board">
           <div className="board__toolbar">
             <p className="board__title">
@@ -165,7 +169,16 @@ export function Reviews() {
                 <tbody>
                   {paged.map((row) => (
                     <tr key={row.id}>
-                      <td>{row.profiles?.email ?? row.user_id.slice(0, 8)}</td>
+                      <td>
+                        <span className="review-who">
+                          <ClientCell email={row.profiles?.email ?? row.user_id.slice(0, 8)} avatar={row.profiles?.avatar_url} name={row.profiles?.name} />
+                          {row.instagram && (
+                            <a className="table-link review-ig" href={`https://instagram.com/${row.instagram}`} target="_blank" rel="noopener noreferrer">
+                              @{row.instagram}
+                            </a>
+                          )}
+                        </span>
+                      </td>
                       <td>{row.product_name}</td>
                       <td>
                         <span className="rating-cell">
@@ -192,6 +205,76 @@ export function Reviews() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** El orden en que la web muestra las reseñas: se suben o bajan con las flechas y se guarda. */
+function ReviewOrderBoard({ rows, onSaved }: { rows: AllReviewRow[]; onSaved: () => void }) {
+  const initial = useMemo(() => webReviewOrder(rows), [rows]);
+  const [order, setOrder] = useState<AllReviewRow[]>(initial);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => setOrder(initial), [initial]);
+  const dirty = order.some((r, i) => r.id !== initial[i]?.id);
+  const move = (i: number, d: -1 | 1) => {
+    const j = i + d;
+    if (j < 0 || j >= order.length) return;
+    const next = order.slice();
+    [next[i], next[j]] = [next[j], next[i]];
+    setOrder(next);
+    setMsg(null);
+  };
+  const save = async () => {
+    setSaving(true);
+    setMsg(null);
+    try {
+      await saveReviewOrder(order.map((r) => r.id));
+      setMsg("Orden guardado: así salen en la web.");
+      onSaved();
+    } catch {
+      setMsg("No pudimos guardar el orden. Intenta otra vez.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="board">
+      <div className="board__toolbar">
+        <p className="board__title">
+          Orden en la web <span className="board__count">{order.length}</span>
+        </p>
+        <div className="board__actions">
+          {msg && <span className="is-muted">{msg}</span>}
+          <Button size="sm" disabled={!dirty} loading={saving} onClick={save}>
+            Guardar orden
+          </Button>
+        </div>
+      </div>
+      {order.length === 0 ? (
+        <p className="board__empty">No hay reseñas visibles en la web.</p>
+      ) : (
+        <ol className="review-order">
+          {order.map((r, i) => (
+            <li key={r.id}>
+              <span className="review-order__n">{i + 1}</span>
+              <ClientCell email={r.instagram ? `@${r.instagram}` : r.profiles?.name || r.profiles?.email || "Cliente"} avatar={r.profiles?.avatar_url} name={r.profiles?.name} />
+              <span className="rating-cell">
+                {r.rating} <Star size={13} />
+              </span>
+              <span className="review-order__text">{r.comment || "Sin comentario"}</span>
+              <span className="review-order__move">
+                <button type="button" className="icon-action is-up" aria-label="Subir" disabled={i === 0} onClick={() => move(i, -1)}>
+                  <ArrowDown01 size={14} />
+                </button>
+                <button type="button" className="icon-action" aria-label="Bajar" disabled={i === order.length - 1} onClick={() => move(i, 1)}>
+                  <ArrowDown01 size={14} />
+                </button>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }

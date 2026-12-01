@@ -38,7 +38,7 @@ const d = useDict(lang);
 
 <!-- Cintas cruzadas en bucle infinito: cada pista lleva el texto repetido un número par de veces, así al correr
      la mitad de su ancho vuelve a quedar igual. Un círculo separa cada frase. -->
-<div class="ribbons" aria-hidden="true">
+<div class="ribbons" id="cintas" aria-hidden="true">
   <div class="ribbon r-red"><div class="ribbon-track">{Array.from({ length: 12 }, () => d.ribbonB.map((t) => <span>{t}<i class="dot"></i></span>))}</div></div>
   <div class="ribbon r-dark"><div class="ribbon-track">{Array.from({ length: 12 }, () => d.ribbonA.map((t) => <span>{t}<i class="dot"></i></span>))}</div></div>
 </div>

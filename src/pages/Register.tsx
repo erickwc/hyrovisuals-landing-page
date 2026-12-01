@@ -4,6 +4,7 @@ import { usePrefs } from "../lib/prefs";
 import { supabase } from "../lib/supabase";
 import { Button } from "../components/Button";
 import { ViewIcon, ViewOffIcon } from "../components/HugeIcons";
+import { CaptchaBox, useCaptcha } from "../components/Captcha";
 import { AuthLayout } from "./AuthLayout";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -34,6 +35,7 @@ export function Register() {
   const [verifyStatus, setVerifyStatus] = useState<Status | "success">("idle");
   const [resendState, setResendState] = useState<"idle" | "sending" | "sent">("idle");
   const [resendMsg, setResendMsg] = useState<string | null>(null);
+  const captcha = useCaptcha();
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -58,12 +60,24 @@ export function Register() {
 
     setStatus("submitting");
     try {
-      const { error } = await supabase.auth.signUp({ email: trimmedEmail, password, options: { data: { name: trimmedName } } });
+      const captchaToken = await captcha.token();
+      if (captchaToken === null) {
+        setStatus("idle");
+        setFormError(c.auth.captcha);
+        return;
+      }
+      const { error } = await supabase.auth.signUp({
+        email: trimmedEmail,
+        password,
+        options: { data: { name: trimmedName }, captchaToken },
+      });
+      captcha.reset();
       // Un correo ya registrado y confirmado no da error (Supabase devuelve identities: [])
       // para no revelar si existe; solo tratamos como error los fallos reales (contraseña, límite, red).
       if (error && !/already registered/i.test(error.message)) {
         setStatus("idle");
-        if (/password/i.test(error.message)) setFieldErrors({ password: t.errors.weakPassword });
+        if (/captcha/i.test(error.message)) setFormError(c.auth.captcha);
+        else if (/password/i.test(error.message)) setFieldErrors({ password: t.errors.weakPassword });
         else if (/rate limit|too many/i.test(error.message)) setFormError(t.errors.rateLimited);
         else setFormError(t.errors.generic);
         return;
@@ -113,10 +127,17 @@ export function Register() {
     setResendState("sending");
     setResendMsg(null);
     try {
-      const { error } = await supabase.auth.resend({ type: "signup", email: email.trim() });
+      const captchaToken = await captcha.token();
+      if (captchaToken === null) {
+        setResendState("idle");
+        setResendMsg(c.auth.captcha);
+        return;
+      }
+      const { error } = await supabase.auth.resend({ type: "signup", email: email.trim(), options: { captchaToken } });
+      captcha.reset();
       if (error) {
         setResendState("idle");
-        setResendMsg(v.errors.resendFailed);
+        setResendMsg(/captcha/i.test(error.message) ? c.auth.captcha : v.errors.resendFailed);
         return;
       }
       setResendState("sent");
@@ -157,6 +178,7 @@ export function Register() {
           </p>
         </form>
 
+        <CaptchaBox captcha={captcha} />
         <p className="auth__foot">
           <button type="button" className="auth__forgot" onClick={onResend} disabled={resendState === "sending"}>
             {resendState === "sending" ? v.resending : v.resend}
@@ -189,6 +211,7 @@ export function Register() {
               onChange={(e) => setName(e.target.value)}
               placeholder={t.namePlaceholder}
               autoComplete="name"
+              maxLength={60}
             />
           </div>
           {fieldErrors.name && <p className="field__error">{fieldErrors.name}</p>}
@@ -233,6 +256,8 @@ export function Register() {
           </div>
           {fieldErrors.password ? <p className="field__error">{fieldErrors.password}</p> : <p className="field__hint">{t.passwordHint}</p>}
         </div>
+
+        <CaptchaBox captcha={captcha} />
 
         <Button type="submit" className="auth__submit" loading={status === "submitting"}>
           {status === "submitting" ? t.submitting : t.submit}

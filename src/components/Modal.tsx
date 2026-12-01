@@ -35,13 +35,29 @@ export function Modal({ open, onClose, title, description, children, locked, rol
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement as HTMLElement | null;
-    requestAnimationFrame(() => {
+    const focusFrame = requestAnimationFrame(() => {
       const first = dialogRef.current?.querySelector<HTMLElement>("[data-autofocus]") ?? dialogRef.current;
       first?.focus();
     });
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !lockedRef.current && closeRef.current();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !lockedRef.current) closeRef.current();
+      if (e.key !== "Tab" || !dialogRef.current) return;
+
+      const dialog = dialogRef.current;
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+        "a[href], button, input, select, textarea, [tabindex]",
+      )).filter((item) => item.tabIndex >= 0 && !item.matches(":disabled") && item.getClientRects().length > 0);
+      const current = document.activeElement;
+      const edge = e.shiftKey ? focusable[0] : focusable.at(-1);
+      if (current === edge || !focusable.includes(current as HTMLElement)) {
+        e.preventDefault();
+        const next = e.shiftKey ? focusable.at(-1) : focusable[0];
+        (next ?? dialog).focus();
+      }
+    };
     window.addEventListener("keydown", onKey);
     return () => {
+      cancelAnimationFrame(focusFrame);
       window.removeEventListener("keydown", onKey);
       opener?.focus?.();
     };

@@ -263,82 +263,85 @@
 
   /* ---------- Hero: combinaciones de gráficas reales del programa ---------- */
   // Cuadrícula de dos filas que se turna entre las combinaciones de hero-combos.js. Cada gráfica es la del programa,
-  // grabada con la canción de referencia (tools/visual-capture): como trazos, nítidos a cualquier tamaño, o como video
-  // las de miles de puntos. Cada combinación dura 2 compases y sigue la canción donde la dejó la anterior. Al cambiar,
+  // grabada con la canción de referencia (tools/visual-capture). Cada combinación es UN video con todas sus gráficas.
+  // En Cuadrícula ese video se ve tal cual, llenando el marco, y los recuadros son marcos transparentes encima (sin
+  // copiar nada cuadro a cuadro: en Chrome copiar video a un canvas puede ser muy lento). En Franja e Individual, donde
+  // las gráficas cambian de lugar, cada recuadro dibuja su pedazo en un canvas. Cada combinación dura 2 compases y
+  // sigue la canción donde la dejó la anterior. Al cambiar,
   // las gráficas que se repiten se transforman hacia su nuevo lugar y las demás se disuelven. Modos (control debajo):
   // Cuadrícula, Franja (las mismas gráficas a la par en una fila) e Individual (separadas como tarjetas); los tres usan
   // las mismas grabaciones, solo las reacomodan sin cambiar la proporción de ninguna.
   function hero() {
     const stage = $('#stage'), screen = $('#stageScreen');
-    if (!stage || !screen || !('DecompressionStream' in window) || !('createImageBitmap' in window)) return;
-    Promise.all([import('/landing/js/hero-combos.js?v=4'), import('/landing/js/hyro-trace.js?v=2')])
-      .then(([combos, traces]) => safe('gráficas del inicio', () => heroGrid(stage, screen, combos, traces)))
+    if (!stage || !screen) return;
+    import('/landing/js/hero-combos.js?v=9')
+      .then(combos => safe('gráficas del inicio', () => heroGrid(stage, screen, combos)))
       .catch(err => console.warn('[Hyro] gráficas del inicio', err));
   }
 
-  function heroGrid(stage, screen, { COMBOS, STAGE, BARS, slots }, { loadTrace, TracePlayer }) {
-    const V = 6; // súbelo al volver a grabar: el navegador guarda estos archivos 4 horas
-    const VIDEO = ['pixelorb', 'comet', 'membrane', 'sparks', 'synapse']; // las de miles de puntos: como trazos pesarían varios MB
+  function heroGrid(stage, screen, { COMBOS, STAGE, BARS, slots, FIRST = 0, comboVideo }) {
     const BEAT = 60 / 95, LEN = BARS * 4 * BEAT, FADE = .9;
     const webm = !!document.createElement('video').canPlayType('video/webm; codecs="vp9"');
     const visTheme = () => (root.dataset.theme === 'light' ? 'light' : 'dark');
     const now = () => performance.now() / 1000;
     const play = v => { const p = v.play(); p && p.catch(() => {}); };
 
-    // Cada combinación se arma una sola vez por tema; se piden la que se ve y la siguiente
+    // Cada combinación se arma una sola vez por tema (se piden la que se ve y la siguiente): su video, escondido, y un
+    // canvas por gráfica
     const sets = {};
     function build(i, theme) {
       const key = theme + ':' + i;
       if (sets[key]) return sets[key];
+      const video = document.createElement('video');
+      video.className = 'combo-src';
+      video.muted = true; video.playsInline = true; video.preload = 'auto';
+      ['muted', 'playsinline'].forEach(a => video.setAttribute(a, ''));
+      video.setAttribute('aria-hidden', 'true');
+      video.src = comboVideo(i, theme, webm);
+      screen.appendChild(video);
       const tiles = slots(i).map(s => {
         const el = document.createElement('div');
         el.className = 'tile' + (s.end ? ' is-end' : '') + (s.bottom ? ' is-bottom' : '');
         el.dataset.theme = theme;
-        const tile = { el, slot: s, video: VIDEO.includes(s.module), player: null };
-        const file = '/landing/traces/' + s.id + '-' + theme;
-        let load;
-        if (tile.video) {
-          const v = tile.media = document.createElement('video');
-          v.muted = true; v.playsInline = true; v.preload = 'auto';
-          v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
-          load = new Promise((ok, no) => {
-            v.addEventListener('loadeddata', ok, { once: true });
-            v.addEventListener('error', () => no(v.error), { once: true });
-          });
-          v.src = file + (webm ? '.webm' : '.mp4') + '?v=' + V;
-        } else {
-          tile.media = document.createElement('canvas');
-          load = loadTrace(file + '.hvt?v=' + V).then(trace => { tile.player = new TracePlayer(tile.media, trace); });
-        }
+        const cv = document.createElement('canvas');
         const name = document.createElement('span');
         name.className = 'tile-name mono'; name.dataset.name = s.module; name.textContent = I18N.heroName(s.module);
-        el.append(tile.media, name);
+        el.append(cv, name);
         screen.appendChild(el);
-        tile.ready = load.then(() => true, err => { console.warn('[Hyro] gráfica', s.id, theme, err); return false; });
-        return tile;
+        return { el, slot: s, cv, ctx: cv.getContext('2d') };
       });
-      const set = sets[key] = { i, theme, tiles, done: false };
+      const set = sets[key] = { i, theme, tiles, video, done: false, drawn: -1 };
       arrange(set, false);
-      set.ready = Promise.all(tiles.map(t => t.ready)).then(() => { set.done = true; return set; });
+      set.ready = new Promise(ok => {
+        video.addEventListener('loadeddata', () => ok(true), { once: true });
+        video.addEventListener('error', () => { console.warn('[Hyro] video del inicio', video.src, video.error); ok(false); }, { once: true });
+      }).then(() => { set.done = true; draw(set, true); return set; });
+      // al mover el video (al entrar, al volver a empezar, sin movimiento) se vuelve a dibujar ese cuadro
+      video.addEventListener('seeked', () => draw(set, true));
       return set;
     }
     onLang(() => $$('.tile-name', screen).forEach(n => { n.textContent = I18N.heroName(n.dataset.name); }));
 
-    // Dibuja cada trazo en el instante de la canción que le toca; los videos corren solos desde que entran
-    function paint(set, local) {
+    // Cada recuadro dibuja su pedazo del video, solo cuando hay un cuadro nuevo (o cambió de tamaño)
+    function draw(set, force = false) {
+      const v = set.video;
+      if (mode === 'grid' && !moving) return; // en Cuadrícula se ve el video mismo
+      if (v.readyState < 2 || !v.videoWidth) return;
+      if (!force && !set.dirty && v.currentTime === set.drawn) return;
+      set.drawn = v.currentTime; set.dirty = false;
+      const kx = v.videoWidth / STAGE.w, ky = v.videoHeight / STAGE.h, dpr = Math.min(devicePixelRatio || 1, 2);
       for (const t of set.tiles) {
-        const p = t.player;
-        if (!p || !p.fit()) continue;
-        const tr = p.trace, pos = Math.min(Math.max(0, local * tr.fps), tr.frames - 1), f = Math.floor(pos);
-        p.paint(p.c, f, f >= tr.frames - 1 ? 0 : pos - f);
+        const cw = t.el.clientWidth, ch = t.el.clientHeight;
+        if (cw < 2 || ch < 2) continue;
+        const w = Math.round(cw * dpr), h = Math.round(ch * dpr), s = t.slot;
+        if (t.cv.width !== w || t.cv.height !== h) { t.cv.width = w; t.cv.height = h; }
+        t.ctx.drawImage(v, s.x * kx, s.y * ky, s.w * kx, s.h * ky, 0, 0, w, h);
       }
     }
     function startVideos(set, t0) {
-      set.tiles.forEach(t => {
-        if (!t.video) return;
-        try { t.media.currentTime = Math.max(0, now() - t0); } catch (e) { /* aún sin datos */ }
-        if (reduce) t.media.pause(); else play(t.media);
-      });
+      const v = set.video;
+      try { v.currentTime = Math.max(0, reduce ? 1.2 : now() - t0); } catch (e) { /* aún sin datos */ }
+      if (reduce) v.pause(); else play(v);
     }
 
     // Lugares de una combinación en cada modo, en unidades de STAGE (1240 de ancho). Ninguna gráfica cambia su
@@ -369,16 +372,27 @@
       return { h: STAGE.h, list: ss };
     }
     // Lo lleva a su lugar en píxeles (con animación si animate) y ajusta el alto del recuadro
+    // Cada gráfica pasa de una vez a su lugar y tamaño finales, y solo se anima un transform (mover y escalar desde
+    // donde estaba). Así el cambio de modo no recalcula la página ni vuelve a crear los canvas en cada cuadro.
     function arrange(set, animate = true) {
       const k = screen.clientWidth / STAGE.w, { list } = layoutOf(set);
-      set.tiles.forEach((t, i) => {
-        const r = list[i], el = t.el;
-        if (!animate) el.style.transition = 'none';
-        else el.style.transitionDelay = (i * .035) + 's';
-        Object.assign(el.style, { left: r.x * k + 'px', top: r.y * k + 'px', width: r.w * k + 'px', height: r.h * k + 'px' });
+      // primero se lee dónde está cada una, después se escribe todo (una sola vez recalcula la página)
+      const moves = set.tiles.map((t, i) => {
+        const r = list[i], el = t.el, from = animate && el.classList.contains('is-on') ? rectOf(el) : null;
+        return { el, r, from, to: { x: r.x * k, y: r.y * k, w: r.w * k, h: r.h * k }, i };
+      });
+      moves.forEach(({ el, r, from, to }) => {
+        el.style.transition = 'none';
+        Object.assign(el.style, { left: to.x + 'px', top: to.y + 'px', width: to.w + 'px', height: to.h + 'px' });
         el.classList.toggle('is-end', !!r.end);
         el.classList.toggle('is-bottom', !!r.bottom);
-        if (!animate) { void el.offsetWidth; el.style.transition = ''; }
+        el.style.transform = from && from.w && from.h ? place(to, from) : '';
+      });
+      set.dirty = true;
+      void screen.offsetWidth;
+      moves.forEach(({ el, from, i }) => {
+        el.style.transition = '';
+        if (from && from.w && from.h) { el.style.transitionDelay = (i * .035) + 's'; el.style.transform = ''; }
       });
     }
     const fitScreen = (set, animate = true) => {
@@ -399,6 +413,7 @@
       cur = next; curT0 = t0;
       stage.dataset.vis = next.theme;
       startVideos(next, t0);
+      next.video.classList.add('is-on');
       arrange(next, false);
       fitScreen(next, !first);
       // pares: la misma gráfica en la combinación que sale y en la que entra
@@ -421,8 +436,9 @@
         el.classList.add('is-on');
       });
       if (!old || old === next) return;
-      if (prev && prev !== next) prev.tiles.forEach(o => { o.el.classList.remove('is-out'); o.el.style.transform = ''; if (o.video) o.media.pause(); });
+      if (prev && prev !== next) { prev.tiles.forEach(o => { o.el.classList.remove('is-out'); o.el.style.transform = ''; }); prev.video.pause(); prev.video.classList.remove('is-on'); }
       prev = old; prevT0 = oldT0;
+      old.video.classList.remove('is-on'); // se desvanece mientras entra la nueva
       old.tiles.forEach(o => {
         const partner = [...pairs].find(([, p]) => p === o);
         o.el.style.zIndex = 1;
@@ -434,12 +450,13 @@
       clearTimeout(prevTimer);
       prevTimer = setTimeout(() => {
         if (prev !== old) return;
-        old.tiles.forEach(o => { o.el.classList.remove('is-out'); o.el.style.transform = ''; if (o.video) o.media.pause(); });
+        old.tiles.forEach(o => { o.el.classList.remove('is-out'); o.el.style.transform = ''; });
+        old.video.pause();
         prev = null;
       }, (FADE + .5) * 1000);
     }
     const nextOf = set => build((set.i + 1) % COMBOS.length, visTheme());
-    let visible = true, pausedAt = 0;
+    let visible = true, pausedAt = 0, lastPaint = 0;
     function tick() {
       requestAnimationFrame(tick);
       if (!cur || !visible || document.hidden || HV.paused) return;
@@ -449,12 +466,16 @@
         if (next.done) { swap(next, curT0 + LEN); nextOf(next); }
         else { curT0 += LEN; startVideos(cur, curT0); } // vuelve a empezar mientras llega la siguiente
       }
-      paint(cur, reduce ? 1.2 : t - curT0);
-      if (prev) paint(prev, t - prevT0);
+      // las grabaciones se redibujan a 30 cuadros por segundo: la mitad de trabajo y casi igual a la vista
+      // (los videos y las transiciones de CSS siguen a la velocidad de la pantalla)
+      if (t - lastPaint < 1 / 30 - .004) return;
+      lastPaint = t;
+      draw(cur);
+      if (prev) draw(prev);
     }
 
     // Pausa de verdad cuando no se ve: al volver sigue donde quedó
-    const pause = () => { if (pausedAt) return; pausedAt = now(); [cur, prev].forEach(s => s && s.tiles.forEach(t => t.video && t.media.pause())); };
+    const pause = () => { if (pausedAt) return; pausedAt = now(); [cur, prev].forEach(s => s && s.video.pause()); };
     const resume = () => {
       if (!pausedAt) return;
       const gap = now() - pausedAt; pausedAt = 0;
@@ -466,6 +487,14 @@
     new IntersectionObserver(es => { visible = es[0].isIntersecting; sync(); }).observe(stage);
     document.addEventListener('visibilitychange', sync);
 
+    // El otro tema de la combinación en pantalla se prepara antes de que se pida, para que el cambio de tema sea
+    // inmediato: al acercarse al botón de tema y, una vez, cuando la página ya está tranquila (no con «ahorro de datos»)
+    const otherTheme = () => (visTheme() === 'light' ? 'dark' : 'light');
+    const prepareOther = () => { if (cur) build(cur.i, otherTheme()); };
+    const themeBtn = $('#themeBtn');
+    if (themeBtn) ['pointerenter', 'touchstart', 'focus'].forEach(ev => themeBtn.addEventListener(ev, prepareOther, { passive: true }));
+    const saveData = !!(navigator.connection && navigator.connection.saveData);
+    const idle = window.requestIdleCallback || (fn => setTimeout(fn, 1));
     // Al cambiar de tema, la misma combinación del otro tema se disuelve encima cuando llega (sigue la canción)
     new MutationObserver(() => {
       if (!cur) return;
@@ -475,18 +504,31 @@
     }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
     // Control de modos: las gráficas se mueven a su nuevo lugar y siguen turnándose
-    const seg = $('#stageSeg'), thumb = seg && $('.seg-thumb', seg);
+    const seg = $('#stageSeg'), thumb = null; // la barra marca el modo con el color del texto, sin pastilla que se mueva
     const moveThumb = () => {
       const on = seg && $('button[aria-selected="true"]', seg);
       if (on && thumb) { thumb.style.left = on.offsetLeft + 'px'; thumb.style.width = on.offsetWidth + 'px'; }
     };
+    // Mientras las gráficas se acomodan, cada recuadro dibuja su pedazo; al quedar en Cuadrícula se vuelve a ver el
+    // video entero (mismo cuadro, sin salto) y se deja de copiar
+    let moving = false, movingTimer = 0;
     function setMode(m) {
       mode = m;
+      clearTimeout(movingTimer);
+      moving = true;
+      stage.classList.add('is-moving');
       stage.dataset.mode = m;
       if (seg) $$('button', seg).forEach(b => b.setAttribute('aria-selected', String(b.dataset.mode === m)));
       moveThumb();
       [cur, prev].forEach(s => s && arrange(s));
-      if (cur) fitScreen(cur);
+      if (cur) { draw(cur, true); fitScreen(cur); }
+      movingTimer = setTimeout(() => {
+        stage.classList.add('is-still');
+        moving = false;
+        stage.classList.remove('is-moving');
+        void stage.offsetWidth;
+        stage.classList.remove('is-still');
+      }, 1300);
     }
     if (seg) {
       $$('button', seg).forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
@@ -506,38 +548,90 @@
     }).observe(stage);
 
     // Entrada: cuando terminó la intro y llegó la primera combinación
-    const first = build(0, visTheme());
+    const first = build(FIRST, visTheme());
     nextOf(first);
     const whenReady = fn => {
       if (root.classList.contains('is-ready')) return fn();
       const mo = new MutationObserver(() => { if (root.classList.contains('is-ready')) { mo.disconnect(); fn(); } });
       mo.observe(root, { attributes: true, attributeFilter: ['class'] });
     };
-    first.ready.then(() => whenReady(() => { swap(first, now(), true); requestAnimationFrame(tick); }));
+    first.ready.then(() => whenReady(() => {
+      swap(first, now(), true); requestAnimationFrame(tick);
+      if (!saveData) setTimeout(() => idle(prepareOther, { timeout: 3000 }), 4000);
+    }));
   }
 
   /* ---------- Funciones ---------- */
   function features() {
-    // 01 · 30+ espectros
-    const ids = HV.ids.filter(id => I18N.MODULES.some(m => m[0] === id));
-    const spec = HV.create($('#specCanvas'), ids[0]);
-    const name = $('#specName'), idx = $('#specIdx'), track = $('#marquee');
-    let si = 0, specTimer = 0, specVisible = false;
+    // 01 · 30+ espectros: las 10 mejores gráficas del inicio, tomadas de los mismos videos de sus combinaciones, una a la
+    // vez y llenando la tarjeta. Se ve el video mismo, agrandado y corrido con CSS para que solo asome esa gráfica (sin
+    // copiarlo a un canvas). Pasan solas mientras se ve la tarjeta (clic: la siguiente); se piden al acercarse y siguen el
+    // tema. Debajo corren los nombres de las 40 del programa (js/gallery.js) y el enlace lleva a Gráficas.
+    const SPEC = ['dna', 'membrane', 'synapse', 'particles', 'pixelorb', 'threads', 'prism', 'phasecore', 'rgbwaves', 'ephemeris'];
+    const SPEC_STEP = 4000;
+    const specBox = $('#specScreen'), name = $('#specName'), track = $('#marquee');
+    const specVid = document.createElement('video');
+    specVid.className = 'spec-video';
+    specVid.muted = true; specVid.loop = true; specVid.playsInline = true; specVid.preload = 'auto';
+    ['muted', 'loop', 'playsinline'].forEach(a => specVid.setAttribute(a, ''));
+    specVid.setAttribute('aria-hidden', 'true');
+    specBox.append(specVid);
+    let si = 0, specTimer = 0, specVisible = false, specNear = false, specToken = 0, specSlot = null, specLib = null;
+    const specWebm = !!specVid.canPlayType('video/webm; codecs="vp9"');
+    const specTheme = () => (root.dataset.theme === 'light' ? 'light' : 'dark');
+    const specLoad = () => (specLib = specLib || import('/landing/js/hero-combos.js?v=9'));
+    const playSpec = () => { if (specSlot && specVisible && !reduce && !document.hidden) { const p = specVid.play(); if (p) p.catch(() => {}); } else specVid.pause(); };
+    // Agranda el video y lo corre para que el lugar de la gráfica llene la tarjeta (centrado; lo que sobra queda fuera)
+    function specFit() {
+      if (!specSlot) return;
+      const s = specSlot, w = specBox.clientWidth, h = specBox.clientHeight;
+      if (w < 2 || h < 2) return;
+      const k = Math.max(w / s.w, h / s.h);
+      Object.assign(specVid.style, {
+        width: s.W * k + 'px', height: s.H * k + 'px',
+        left: (w - s.w * k) / 2 - s.x * k + 'px', top: (h - s.h * k) / 2 - s.y * k + 'px'
+      });
+    }
+    new ResizeObserver(specFit).observe(specBox);
+    // La gráfica en pantalla: su combinación (el video, si cambia) y su lugar en él
+    async function specMedia() {
+      if (!specNear) return;
+      const t = ++specToken;
+      const combos = await specLoad();
+      const found = combos.findSlot(SPEC[si]);
+      if (t !== specToken || !found) return;
+      const src = combos.comboVideo(found.index, specTheme(), specWebm);
+      if (specVid.dataset.src !== src) {
+        specVid.dataset.src = src; specVid.src = src;
+        await new Promise(ok => { specVid.addEventListener('loadeddata', ok, { once: true }); specVid.addEventListener('error', ok, { once: true }); });
+        if (t !== specToken) return;
+        if (reduce) { try { specVid.currentTime = 1.2; } catch (e) {} }
+      }
+      specSlot = { ...found.slot, W: combos.STAGE.w, H: combos.STAGE.h };
+      specFit();
+      specVid.classList.add('is-on');
+      playSpec();
+    }
     function buildMarquee() {
-      const items = I18N.MODULES.map(m => `<span data-id="${m[0]}">${I18N.moduleName(m[0])}</span>`).join('');
-      track.innerHTML = items + items;
+      import('/landing/js/gallery.js?v=3').then(({ GRAPHS }) => {
+        const items = GRAPHS.map(g => `<span data-id="${g[0]}">${I18N.lang === 'en' ? g[3] : g[2]}</span>`).join('');
+        track.innerHTML = items + items;
+        $$('span', track).forEach(s => s.classList.toggle('is-on', s.dataset.id === SPEC[si]));
+      }).catch(() => {});
     }
     function showSpec(i) {
-      si = (i + ids.length) % ids.length; const id = ids[si];
-      HV.setId(spec, id);
-      name.textContent = I18N.moduleName(id);
-      idx.textContent = String(I18N.MODULES.findIndex(m => m[0] === id) + 1).padStart(2, '0');
+      si = (i + SPEC.length) % SPEC.length;
+      const id = SPEC[si];
+      name.textContent = I18N.heroName(id);
       $$('span', track).forEach(s => s.classList.toggle('is-on', s.dataset.id === id));
+      specMedia();
     }
-    function restartSpec() { clearInterval(specTimer); if (!reduce) specTimer = setInterval(() => { if (specVisible && !document.hidden) showSpec(si + 1); }, 2000); }
+    function restartSpec() { clearInterval(specTimer); if (!reduce) specTimer = setInterval(() => { if (specVisible && !document.hidden) showSpec(si + 1); }, SPEC_STEP); }
     $('#specDemo').addEventListener('click', () => { showSpec(si + 1); restartSpec(); });
-    document.addEventListener('spec:show', e => { const i = ids.indexOf(e.detail); if (i >= 0) { showSpec(i); restartSpec(); } });
-    new IntersectionObserver(es => { specVisible = es[0].isIntersecting; }).observe($('#specDemo'));
+    new IntersectionObserver(es => { specVisible = es[0].isIntersecting; playSpec(); }).observe($('#specDemo'));
+    new IntersectionObserver(es => { if (es[0].isIntersecting && !specNear) { specNear = true; specMedia(); } }, { rootMargin: '500px 0px' }).observe($('#specDemo'));
+    document.addEventListener('visibilitychange', playSpec);
+    new MutationObserver(specMedia).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
     buildMarquee(); showSpec(0); restartSpec();
     onLang(() => { buildMarquee(); showSpec(si); });
 
@@ -1080,23 +1174,30 @@
   /* ---------- Las líneas de fondo empiezan después del inicio ---------- */
   function rails() {
     const hero = $('#inicio');
+    // solo se escribe una variable si cambió: cada escritura en la raíz hace recalcular toda la página
+    const last = {};
+    const setVar = (k, v) => { if (last[k] !== v) { last[k] = v; root.style.setProperty(k, v); } };
     const set = () => {
       const stage = $('#stage'), top = stage.getBoundingClientRect().top + scrollY;
-      root.style.setProperty('--rails-top', Math.round(top - 140) + 'px');
-      root.style.setProperty('--rails-fade', '260px');
+      setVar('--rails-top', Math.round(top - 140) + 'px');
+      setVar('--rails-fade', '260px');
       // y se desvanecen antes de las preguntas (no aparecen ahí ni en la compra), igual que al empezar
       const buy = $('#preguntas'), end = buy.getBoundingClientRect().top + scrollY - (top - 140);
-      root.style.setProperty('--rails-end', Math.round(end) + 'px');
+      setVar('--rails-end', Math.round(end) + 'px');
       // columnas iguales que calzan con los cuadros: 1/3 del contenido (1/2 en el celular), desde su borde.
       // Se mide el contenedor (.wrap), que no tiene animación de entrada como la demo
       const box = ($('#inicio .wrap') || stage).getBoundingClientRect(), cols = innerWidth <= 640 ? 2 : 3, tile = box.width / cols;
-      root.style.setProperty('--rails-tile', tile + 'px');
-      root.style.setProperty('--rails-x', (((box.left % tile) + tile) % tile) + 'px');
+      setVar('--rails-tile', tile + 'px');
+      setVar('--rails-x', (((box.left % tile) + tile) % tile) + 'px');
     };
-    set(); new ResizeObserver(set).observe(hero); new ResizeObserver(set).observe($('main'));
+    // Al cambiar el tamaño se recalcula una vez, cuando ya se quedó quieto: mientras las gráficas del inicio cambian de
+    // modo (el recuadro crece o se achica en cada cuadro) medir en cada cuadro trababa la animación.
+    let settle = 0;
+    const later = () => { clearTimeout(settle); settle = setTimeout(set, 150); };
+    set(); new ResizeObserver(later).observe(hero); new ResizeObserver(later).observe($('main'));
     // también cuando aparece la barra de desplazamiento (al terminar la intro) y cambia el ancho de la página
     let lastW = document.documentElement.clientWidth;
-    new ResizeObserver(() => { const w = document.documentElement.clientWidth; if (w !== lastW) { lastW = w; set(); } }).observe(document.documentElement);
+    new ResizeObserver(() => { const w = document.documentElement.clientWidth; if (w !== lastW) { lastW = w; later(); } }).observe(document.documentElement);
     addEventListener('load', set);
   }
 
@@ -1228,7 +1329,7 @@
     const esc = s => s.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     const clean = s => (s || '').replace(/\s+/g, ' ').trim();
     let items = [], results = [], active = 0, lastFocus = null;
-    const label = id => clean(($(`.nav-links a[href="#${id}"]`) || {}).textContent) || id;
+    const label = id => clean(($(`.nav-links a[href="#${id}"]`) || {}).textContent) || clean(($(`#${id} .eyebrow`) || {}).textContent) || id;
     function goTo(el) {
       if (!el) return;
       const y = el.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(root).getPropertyValue('--nav-h')) || 60) - 24;
@@ -1245,7 +1346,8 @@
       I18N.STEPS.forEach((st, i) => { const [t, d] = st[I18N.lang]; items.push({ t, d, tag: label('accion'), go: () => { goTo($('#tour')); document.dispatchEvent(new CustomEvent('tour:go', { detail: i })); } }); });
       $$('.faq-item').forEach(it => items.push({ t: clean($('.faq-t', it).textContent), d: clean($('.faq-a p', it).textContent), tag: label('preguntas'), go: () => { goTo(it); const q = $('.faq-q', it); if (q.getAttribute('aria-expanded') !== 'true') q.click(); } }));
       PLANS.forEach(p => items.push({ t: planName(p), d: keysText(p.keys, true) + ' · $' + money(p), tag: label('comprar'), go: () => { goTo($('#comprar')); const r = $$('#buyPlans input[name="plan"]').find(x => x.value === p.id); if (r) { r.checked = true; r.dispatchEvent(new Event('change')); } } }));
-      I18N.MODULES.forEach(m => items.push({ t: I18N.moduleName(m[0]), d: I18N.js('search.module'), tag: label('funciones'), go: () => { goTo($('.c-spectra')); document.dispatchEvent(new CustomEvent('spec:show', { detail: m[0] })); } }));
+      // las 40 gráficas del programa (js/gallery.js): llevan al explorador de Gráficas con esa gráfica en grande
+      (galleryList || []).forEach(g => items.push({ t: I18N.lang === 'en' ? g[3] : g[2], d: I18N.js('search.module'), tag: label('graficas'), go: () => { goTo($('#graficas')); document.dispatchEvent(new CustomEvent('gallery:show', { detail: g[0] })); } }));
       items.forEach(it => { it.nt = norm(it.t); it.n = norm(it.t + ' ' + it.d + ' ' + it.tag); });
     }
     function mark(text, terms) {
@@ -1317,12 +1419,150 @@
     });
   }
 
+  /* ---------- Gráficas: explorador de todas las del programa ----------
+     Como el selector de gráficas del programa: los nombres (filtrados por tipo) y la gráfica en grande con lo que
+     muestra. Al pasar el mouse por un nombre cambia al instante; si nadie la usa, va pasando sola mientras se ve la
+     sección (elegir una con clic o teclado la detiene). En el celular los nombres son una fila que se desliza bajo la
+     gráfica. Las fotos (public/landing/gallery) se piden al acercarse a la sección y siguen el tema. */
+  function gallery() {
+    const box = $('#galExplorer'), filters = $('#galFilters'), list = $('#galList');
+    if (!box || !filters || !list) return;
+    import('/landing/js/gallery.js?v=3')
+      .then(data => safe('galería', () => galleryExplorer(box, filters, list, data)))
+      .catch(err => console.warn('[Hyro] galería', err));
+  }
+  let galleryList = null; // las 40 gráficas, para la búsqueda
+  function galleryExplorer(box, filters, list, { GRAPHS }) {
+    galleryList = GRAPHS;
+    const V = 3; // súbelo al volver a sacar las fotos: el navegador las guarda 4 horas
+    const STEP = 3500; // cada cuánto pasa sola a la siguiente
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const theme = () => (root.dataset.theme === 'light' ? 'light' : 'dark');
+    const src = id => `/landing/gallery/${id}-${theme()}.webp?v=${V}`;
+    const en = () => I18N.lang === 'en';
+    const imgs = $$('.gx-img', box), bar = $('.gx-bar', box);
+    const idx = $('#galIdx'), total = $('#galTotal'), type = $('#galType'), name = $('#galName'), desc = $('#galDesc');
+    box.style.setProperty('--gx-dur', STEP + 'ms');
+    const items = GRAPHS.map(([id, cat, esName, enName, esDesc, enDesc]) => {
+      const li = document.createElement('li');
+      li.innerHTML = '<button type="button" class="gx-item" aria-current="false"><span class="gx-dot" aria-hidden="true"></span><span class="gx-label"></span></button>';
+      list.appendChild(li);
+      return { id, cat, li, btn: $('button', li), label: $('.gx-label', li), es: [esName, esDesc], en: [enName, enDesc] };
+    });
+    const byBtn = new Map(items.map(it => [it.btn, it]));
+    let cat = 'all', current = null, near = false, front = 0, token = 0;
+    const shown = () => items.filter(it => cat === 'all' || it.cat === cat);
+    const neighbor = step => { const l = shown(), i = l.indexOf(current); return l[(i + step + l.length) % l.length]; };
+
+    // La foto, con un fundido entre la que estaba y la nueva (solo cuando la sección ya está cerca)
+    function photo() {
+      if (!near || !current) return;
+      const url = src(current.id);
+      if (imgs[front].dataset.src === url) return;
+      const t = ++token, back = imgs[1 - front];
+      back.dataset.src = url; back.src = url;
+      const done = () => {
+        if (t !== token) return;
+        back.classList.add('is-on'); imgs[front].classList.remove('is-on'); front = 1 - front;
+      };
+      (back.decode ? back.decode() : Promise.resolve()).then(done, done);
+    }
+    function caption() {
+      if (!current) return;
+      const [n, d] = en() ? current.en : current.es, l = shown();
+      name.textContent = n; desc.textContent = d;
+      imgs.forEach(im => { im.alt = n; });
+      type.textContent = $(`button[data-cat="${current.cat}"] span`, filters).textContent;
+      idx.textContent = String(l.indexOf(current) + 1).padStart(2, '0');
+      total.textContent = String(l.length).padStart(2, '0');
+    }
+    function select(it, byHand = false) {
+      if (!it) return;
+      if (it !== current) {
+        if (current) current.btn.setAttribute('aria-current', 'false');
+        current = it;
+        it.btn.setAttribute('aria-current', 'true');
+        photo(); caption();
+        // en el celular los nombres son una fila: la elegida queda a la vista sin mover la página
+        if (list.scrollWidth > list.clientWidth + 4) {
+          list.scrollTo({ left: it.li.offsetLeft - (list.clientWidth - it.li.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' });
+        }
+        const next = neighbor(1);
+        if (near && next) new Image().src = src(next.id);
+      }
+      if (byHand) manual = true;
+      schedule();
+    }
+
+    // Pasa sola mientras se ve la sección y nadie la está usando
+    let timer = 0, manual = false, inside = false, inView = false;
+    const auto = () => !still && !manual && !inside && inView && !document.hidden;
+    function schedule() {
+      clearTimeout(timer);
+      bar.classList.remove('is-run');
+      const on = auto();
+      box.classList.toggle('is-auto', on);
+      if (!on) return;
+      void bar.offsetWidth; // vuelve a empezar la barrita
+      bar.classList.add('is-run');
+      timer = setTimeout(() => select(neighbor(1)), STEP);
+    }
+
+    // solo cuando el mouse se mueve de verdad: al desplazarse la página, el nombre que queda bajo el cursor no cuenta
+    list.addEventListener('pointermove', e => { const b = e.target.closest('.gx-item'); if (b && e.pointerType === 'mouse') select(byBtn.get(b)); });
+    list.addEventListener('click', e => { const b = e.target.closest('.gx-item'); if (b) select(byBtn.get(b), true); });
+    list.addEventListener('focusin', e => { const b = e.target.closest('.gx-item'); if (b && b.matches(':focus-visible')) select(byBtn.get(b), true); });
+    box.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { inside = true; schedule(); } });
+    // al tocarla (celular) se detiene antes del toque, para que la fila de nombres no se mueva bajo el dedo
+    box.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { manual = true; schedule(); } }, { passive: true });
+    box.addEventListener('pointerleave', () => { if (inside) { inside = false; schedule(); } });
+    filters.addEventListener('click', e => {
+      const b = e.target.closest('button[data-cat]');
+      if (!b) return;
+      cat = b.dataset.cat;
+      $$('button', filters).forEach(x => x.setAttribute('aria-selected', String(x === b)));
+      items.forEach(it => { it.li.hidden = !(cat === 'all' || it.cat === cat); });
+      list.scrollLeft = 0;
+      const l = shown();
+      select(l.includes(current) ? current : l[0]);
+      caption();
+    });
+
+    const texts = () => {
+      items.forEach(it => { it.label.textContent = (en() ? it.en : it.es)[0]; });
+      $$('button', filters).forEach(b => {
+        const count = $('small', b);
+        if (count) count.textContent = b.dataset.cat === 'all' ? items.length : items.filter(it => it.cat === b.dataset.cat).length;
+      });
+      caption();
+    };
+    // la búsqueda pide una gráfica: se ve en grande (con «Todas» si estaba en otro tipo) y deja de pasar sola
+    document.addEventListener('gallery:show', e => {
+      const it = items.find(x => x.id === e.detail);
+      if (!it) return;
+      if (it.li.hidden) $('button[data-cat="all"]', filters).click();
+      select(it, true);
+    });
+    // en el celular no hay filtros (CSS): si venía uno elegido, vuelve a «Todas»
+    const phone = matchMedia('(max-width: 640px)');
+    const noFilters = () => { if (phone.matches && cat !== 'all') $('button[data-cat="all"]', filters).click(); };
+    phone.addEventListener('change', noFilters);
+    texts();
+    select(items[0]);
+    onLang(texts);
+    new IntersectionObserver(es => { if (es[0].isIntersecting && !near) { near = true; photo(); } }, { rootMargin: '600px 0px' }).observe(box);
+    // pasa sola mientras la gráfica en grande se ve (la lista puede ser más alta que la pantalla)
+    new IntersectionObserver(es => { inView = es[0].isIntersecting; schedule(); }, { threshold: .5 }).observe($('.gx-screen', box));
+    document.addEventListener('visibilitychange', schedule);
+    new MutationObserver(photo).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+
   /* ---------- Arranque ----------
      Cada sección arranca por separado: si una falla en algún navegador, las demás y la intro siguen funcionando. */
   safe('idioma', () => { if (I18N.lang === 'en') I18N.apply('en'); else document.dispatchEvent(new CustomEvent('langchange', { detail: 'es' })); });
   safe('scrollMemory', scrollMemory);
   if (!safe('intro', intro)) endIntro();
-  [nav, rails, marquees, reviews, auth, walker, search, heroFloats, hero, features, tour, faq, pricing, newsletter, reveals, footer].forEach(fn => safe(fn.name, fn));
+  [nav, rails, marquees, reviews, auth, walker, search, heroFloats, hero, features, tour, gallery, faq, pricing, newsletter, reveals, footer].forEach(fn => safe(fn.name, fn));
   $('#langLabel').textContent = I18N.lang.toUpperCase();
   // punto de entrada de los datos reales (src/landing/data.ts)
   window.HyroLanding = api;

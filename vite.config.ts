@@ -24,6 +24,27 @@ function appRoutes(): Plugin {
   };
 }
 
+/* En `npm run dev` la landing nueva (Astro) corre aparte con `npm run dev:landing` (puerto 4321): ir a "/" desde la
+   app (el logo, «Volver al sitio») lleva allá y no al index.html viejo de la raíz. Es el espejo de lo que hace
+   landing/astro.config.mjs con las rutas de la app. En producción y en `npm run preview` las dos están en el mismo
+   sitio, y por eso solo ahí la landing ve la sesión (y muestra la foto del cliente). */
+const LANDING_DEV = process.env.HYRO_LANDING_DEV || "http://localhost:4321";
+function landingInDev(): Plugin {
+  return {
+    name: "hyro-landing-dev",
+    apply: "serve",
+    configureServer: (server) =>
+      void server.middlewares.use((req, res, next) => {
+        const path = (req.url ?? "/").split(/[?#]/)[0];
+        const isLanding = path === "/" || path === "/index.html" || path === "/en" || path.startsWith("/en/");
+        if (req.method !== "GET" || !isLanding) return next();
+        res.statusCode = 302;
+        res.setHeader("Location", LANDING_DEV + req.url);
+        res.end();
+      }),
+  };
+}
+
 /* Los encabezados de seguridad de public/_headers (los que pone Cloudflare Pages) también en `npm run preview`,
    para probar la política de seguridad en local con la web compilada. En `npm run dev` no se aplican: Vite
    inyecta scripts propios que esa política bloquearía. */
@@ -51,7 +72,7 @@ function securityHeaders(): Plugin {
 
 // Se sirve en la raíz de byhyro.com (Cloudflare Pages compila la rama main con `npm run build`).
 export default defineConfig({
-  plugins: [react(), appRoutes(), securityHeaders()],
+  plugins: [react(), appRoutes(), landingInDev(), securityHeaders()],
   server: { port: 5173 },
   build: {
     rolldownOptions: {

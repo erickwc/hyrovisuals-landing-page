@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  LANDING_SECTIONS,
   createAnnouncement,
+  deleteAnnouncement,
   fetchAnnouncementsAdmin,
-  setAnnouncementStatus,
+  fetchHiddenSections,
+  saveHiddenSections,
   updateAnnouncement,
   type Announcement,
   type AnnouncementInput,
@@ -13,15 +16,17 @@ import { Button } from "../../components/Button";
 import { MiniModal } from "../../components/MiniModal";
 import { AnimateIcon } from "../../components/animate-ui/icons/icon";
 import { PlusSign } from "../../components/animate-ui/icons/hugeicons/plus-sign";
-import { View } from "../../components/animate-ui/icons/hugeicons/view";
-import { EyeOff } from "../../components/animate-ui/icons/hugeicons/eye-off";
+import { Delete02 } from "../../components/animate-ui/icons/hugeicons/delete-02";
+import { TextBoldIcon } from "../../components/HugeIcons";
+import { RichText, hasBold } from "../../components/RichText";
+import { toggleBold } from "../../lib/rich-text";
 import { Megaphone } from "../../components/animate-ui/icons/hugeicons/megaphone";
 import { PencilEdit02 } from "../../components/animate-ui/icons/hugeicons/pencil-edit-02";
 import { CheckCheck } from "../../components/animate-ui/icons/hugeicons/check-check";
 
 type Status = "loading" | "ready" | "error";
 
-const EMPTY_FORM: AnnouncementInput = { title: "", body: "", audience: "general", placement: "landing_banner", startsAt: null, endsAt: null };
+const EMPTY_FORM: AnnouncementInput = { title: "", body: "", audience: "general", placement: "landing_banner", startsAt: null, endsAt: null, badge: "", tone: "red", countdown: false };
 
 const STATUS_LABEL: Record<Announcement["status"], string> = {
   draft: "Borrador",
@@ -47,11 +52,36 @@ const PLACEMENT = [
   { value: "library", label: "Biblioteca del cliente" },
 ];
 
+const TONE = [
+  { value: "red", label: "Roja" },
+  { value: "dark", label: "Negra" },
+  { value: "light", label: "Blanca" },
+  { value: "auto", label: "Según el tema" },
+];
+
+/** ISO → valor de <input type="datetime-local"> en la hora local */
+function toLocalInput(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 function vigencia(row: Announcement): string {
   if (!row.starts_at && !row.ends_at) return "Sin fechas";
   const from = row.starts_at ? formatDay(row.starts_at) : "Sin inicio";
   const to = row.ends_at ? formatDay(row.ends_at) : "sin fin";
   return `${from} – ${to}`;
+}
+
+/** Lo que de verdad pasa en la web: un anuncio publicado cuya fecha de fin ya pasó ya no se ve (Finalizado), y uno
+    que empieza más adelante todavía no (Programado). Así la tabla y los totales dicen qué está a la vista. */
+function shownStatus(row: Announcement, now = Date.now()): Announcement["status"] {
+  if (row.status !== "published") return row.status;
+  if (row.ends_at && Date.parse(row.ends_at) < now) return "finished";
+  if (row.starts_at && Date.parse(row.starts_at) > now) return "scheduled";
+  return "published";
 }
 
 export function Announcements() {
@@ -88,6 +118,7 @@ export function Announcements() {
 
   const startEdit = (row: Announcement, anchor: HTMLElement) => {
     if (showForm && editingId === row.id) return setShowForm(false);
+    setDeleting(null);
     setEditingId(row.id);
     setEditAnchor(anchor);
     setForm({
@@ -97,6 +128,9 @@ export function Announcements() {
       placement: row.placement,
       startsAt: row.starts_at,
       endsAt: row.ends_at,
+      badge: row.badge ?? "",
+      tone: row.tone ?? "red",
+      countdown: !!row.countdown,
     });
     setShowForm(true);
   };
@@ -117,12 +151,47 @@ export function Announcements() {
     }
   };
 
-  const onSetStatus = async (id: string, next: Announcement["status"]) => {
-    await setAnnouncementStatus(id, next);
-    load();
+  // eliminar: el basurero de la fila abre una mini ventana de confirmación junto a él
+  const [deleting, setDeleting] = useState<{ row: Announcement; anchor: HTMLElement } | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const askDelete = (row: Announcement, anchor: HTMLElement) => {
+    if (deleting?.row.id === row.id) return setDeleting(null);
+    setShowForm(false);
+    setDeleteError(null);
+    setDeleting({ row, anchor });
   };
 
-  const count = (s: Announcement["status"]) => rows.filter((r) => r.status === s).length;
+  const onDelete = async () => {
+    if (!deleting) return;
+    setRemoving(true);
+    setDeleteError(null);
+    try {
+      await deleteAnnouncement(deleting.row.id);
+      setDeleting(null);
+      load();
+    } catch {
+      setDeleteError("No pudimos eliminarlo. Intenta otra vez.");
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  const count = (s: Announcement["status"]) => rows.filter((r) => shownStatus(r) === s).length;
+
+  // negrita en «Contenido»: pone (o quita) **asteriscos** alrededor de lo seleccionado; la web los muestra en negrita
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const onBold = () => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const next = toggleBold(el.value, el.selectionStart, el.selectionEnd);
+    setForm((f) => ({ ...f, body: next.value }));
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(next.start, next.end);
+    });
+  };
 
   const formWindow = (
     <MiniModal
@@ -138,7 +207,7 @@ export function Announcements() {
             Cancelar
           </Button>
           <Button size="sm" loading={saving} disabled={!form.title.trim() || !form.body.trim()} onClick={onSave}>
-            {saving ? "Guardando…" : editingId ? "Guardar" : "Publicar"}
+            {saving ? "Publicando…" : "Publicar"}
           </Button>
         </>
       }
@@ -152,7 +221,39 @@ export function Announcements() {
       <div className="sp-field">
         <label htmlFor="an-body">Contenido</label>
         <div className="sp-field__control admin-field">
-          <textarea id="an-body" rows={3} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} />
+          <div className="rich-field">
+            <div className="rich-field__tools">
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Negrita (Ctrl+B)"
+                title="Negrita (Ctrl+B)"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={onBold}
+              >
+                <TextBoldIcon width={14} height={14} />
+              </button>
+              <span className="rich-field__tip">Selecciona una parte del texto y toca el botón</span>
+            </div>
+            <textarea
+              ref={bodyRef}
+              id="an-body"
+              rows={3}
+              value={form.body}
+              onChange={(e) => setForm({ ...form, body: e.target.value })}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+                  e.preventDefault();
+                  onBold();
+                }
+              }}
+            />
+          </div>
+          {hasBold(form.body) && (
+            <p className="rich-preview">
+              <span className="admin-field__hint">Así se verá:</span> <RichText text={form.body} />
+            </p>
+          )}
         </div>
       </div>
       <div className="sp-field">
@@ -170,10 +271,52 @@ export function Announcements() {
       <div className="sp-field">
         <label htmlFor="an-until">Hasta</label>
         <div className="sp-field__control admin-field">
-          <input id="an-until" type="date" value={form.endsAt?.slice(0, 10) ?? ""} onChange={(e) => setForm({ ...form, endsAt: e.target.value || null })} />
-          <span className="admin-field__hint">Opcional. Sin fecha, queda publicado hasta que lo retires.</span>
+          <input
+            id="an-until"
+            type="datetime-local"
+            value={toLocalInput(form.endsAt)}
+            onChange={(e) => setForm({ ...form, endsAt: e.target.value ? new Date(e.target.value).toISOString() : null, countdown: e.target.value ? form.countdown : false })}
+          />
+          <span className="admin-field__hint">Opcional. Sin fecha, queda publicado hasta que lo elimines.</span>
         </div>
       </div>
+      {form.placement === "landing_banner" && (
+        <>
+          <div className="sp-field">
+            <label htmlFor="an-badge">Etiqueta</label>
+            <div className="sp-field__control admin-field">
+              <input id="an-badge" maxLength={16} placeholder="-40%" value={form.badge} onChange={(e) => setForm({ ...form, badge: e.target.value })} />
+              <span className="admin-field__hint">Opcional. Sale en una píldora antes del título.</span>
+            </div>
+          </div>
+          <div className="sp-field">
+            <label>Color de la franja</label>
+            <div className="sp-field__control sp-field__control--stack">
+              <SelectField value={form.tone} onChange={(v) => setForm({ ...form, tone: v as AnnouncementInput["tone"] })} options={TONE} />
+              {form.tone === "auto" && (
+                <span className="admin-field__hint">Blanca cuando la página está en modo oscuro y negra en modo claro.</span>
+              )}
+            </div>
+          </div>
+          <div className="sp-field">
+            <label>Cuenta atrás</label>
+            <div className="sp-field__control admin-field">
+              <button
+                type="button"
+                className={"switch" + (form.countdown ? " is-on" : "")}
+                role="switch"
+                aria-checked={form.countdown}
+                aria-label="Mostrar cuenta atrás"
+                disabled={!form.endsAt}
+                onClick={() => setForm({ ...form, countdown: !form.countdown })}
+              >
+                <i />
+              </button>
+              <span className="admin-field__hint">{form.endsAt ? "Muestra «Termina en 1 D 11 H» hasta la fecha de fin." : "Pon una fecha en «Hasta» para usarla."}</span>
+            </div>
+          </div>
+        </>
+      )}
     </MiniModal>
   );
 
@@ -255,8 +398,8 @@ export function Announcements() {
                       <td>{row.placement === "landing_banner" ? "Landing" : "Biblioteca"}</td>
                       <td className="is-muted">{vigencia(row)}</td>
                       <td>
-                        <span className="status-pill" data-status={STATUS_TONE[row.status]}>
-                          {STATUS_LABEL[row.status]}
+                        <span className="status-pill" data-status={STATUS_TONE[shownStatus(row)]}>
+                          {STATUS_LABEL[shownStatus(row)]}
                         </span>
                       </td>
                       <td>
@@ -273,19 +416,19 @@ export function Announcements() {
                               <PencilEdit02 size={14} />
                             </button>
                           </AnimateIcon>
-                          {row.status !== "published" ? (
-                            <AnimateIcon animateOnHover asChild>
-                              <button type="button" className="icon-btn" aria-label={`Publicar «${row.title}»`} title="Publicar" onClick={() => onSetStatus(row.id, "published")}>
-                                <View size={14} />
-                              </button>
-                            </AnimateIcon>
-                          ) : (
-                            <AnimateIcon animateOnHover asChild>
-                              <button type="button" className="icon-btn" aria-label={`Retirar «${row.title}»`} title="Retirar" onClick={() => onSetStatus(row.id, "finished")}>
-                                <EyeOff size={14} />
-                              </button>
-                            </AnimateIcon>
-                          )}
+                          <AnimateIcon animateOnHover asChild>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              data-mini-trigger
+                              aria-label={`Eliminar «${row.title}»`}
+                              aria-expanded={deleting?.row.id === row.id}
+                              title="Eliminar"
+                              onClick={(e) => askDelete(row, e.currentTarget)}
+                            >
+                              <Delete02 size={14} />
+                            </button>
+                          </AnimateIcon>
                         </div>
                       </td>
                     </tr>
@@ -295,8 +438,98 @@ export function Announcements() {
             </div>
           )}
         </div>
+
+        <SectionsBoard />
       </div>
       {editingId && formWindow}
+      <MiniModal
+        open={!!deleting}
+        anchor={deleting?.anchor}
+        onClose={() => setDeleting(null)}
+        locked={removing}
+        title="Eliminar anuncio"
+        className="mini-modal--sm"
+        footer={
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setDeleting(null)} disabled={removing}>
+              Cancelar
+            </Button>
+            <Button size="sm" loading={removing} onClick={onDelete}>
+              {removing ? "Eliminando…" : "Eliminar"}
+            </Button>
+          </>
+        }
+      >
+        <p>
+          «{deleting?.row.title}» se borra para siempre: deja de verse en la {deleting?.row.placement === "library" ? "biblioteca" : "web"} y no se
+          puede recuperar.
+        </p>
+        {deleteError && (
+          <p className="mini-modal__error" role="alert">
+            {deleteError}
+          </p>
+        )}
+      </MiniModal>
+    </div>
+  );
+}
+
+/** Qué secciones de la web se ven: se apagan aquí y la página las quita (sin volver a publicar). */
+function SectionsBoard() {
+  const [hidden, setHidden] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    fetchHiddenSections().then(setHidden).catch(() => setError(true));
+  }, []);
+  const toggle = async (id: string) => {
+    if (!hidden) return;
+    const next = hidden.includes(id) ? hidden.filter((h) => h !== id) : [...hidden, id];
+    setBusy(id);
+    setError(false);
+    try {
+      await saveHiddenSections(next);
+      setHidden(next);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="board">
+      <div className="board__toolbar">
+        <p className="board__title">Secciones de la web</p>
+        <div className="board__actions">{error && <span className="is-muted">No pudimos guardar el cambio. Intenta otra vez.</span>}</div>
+      </div>
+      {!hidden ? (
+        <p className="board__empty">{error ? "No pudimos cargar las secciones." : "Cargando…"}</p>
+      ) : (
+        <ul className="section-toggles">
+          {LANDING_SECTIONS.map(([id, label]) => {
+            const on = !hidden.includes(id);
+            return (
+              <li key={id}>
+                <span>{label}</span>
+                <span className="status-pill" data-status={on ? "completed" : "pending"}>
+                  {on ? "Visible" : "Oculta"}
+                </span>
+                <button
+                  type="button"
+                  className={"switch" + (on ? " is-on" : "")}
+                  role="switch"
+                  aria-checked={on}
+                  aria-label={`${on ? "Ocultar" : "Mostrar"} ${label}`}
+                  disabled={busy === id}
+                  onClick={() => toggle(id)}
+                >
+                  <i />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

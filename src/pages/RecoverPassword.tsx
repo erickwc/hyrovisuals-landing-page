@@ -4,6 +4,7 @@ import { usePrefs } from "../lib/prefs";
 import { supabase } from "../lib/supabase";
 import { Button } from "../components/Button";
 import { ViewIcon, ViewOffIcon } from "../components/HugeIcons";
+import { CaptchaBox, useCaptcha } from "../components/Captcha";
 import { AuthLayout } from "./AuthLayout";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -40,6 +41,7 @@ export function RecoverPassword() {
   const [resetErrors, setResetErrors] = useState<{ password?: string; confirm?: string }>({});
   const [resetFormError, setResetFormError] = useState<string | null>(null);
   const [resetStatus, setResetStatus] = useState<Status | "success">("idle");
+  const captcha = useCaptcha();
 
   const onRequest = async (e: FormEvent) => {
     e.preventDefault();
@@ -64,10 +66,19 @@ export function RecoverPassword() {
 
     setStatus("submitting");
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail);
+      const captchaToken = await captcha.token();
+      if (captchaToken === null) {
+        setStatus("idle");
+        setFormError(c.auth.captcha);
+        return;
+      }
+      const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, { captchaToken });
+      captcha.reset();
       if (error) {
         setStatus("idle");
-        setFormError(/rate limit|too many/i.test(error.message) ? t.errors.rateLimited : t.errors.generic);
+        setFormError(
+          /captcha/i.test(error.message) ? c.auth.captcha : /rate limit|too many/i.test(error.message) ? t.errors.rateLimited : t.errors.generic,
+        );
         return;
       }
       setStatus("idle");
@@ -115,10 +126,17 @@ export function RecoverPassword() {
     setResendState("sending");
     setResendMsg(null);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+      const captchaToken = await captcha.token();
+      if (captchaToken === null) {
+        setResendState("idle");
+        setResendMsg(c.auth.captcha);
+        return;
+      }
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { captchaToken });
+      captcha.reset();
       if (error) {
         setResendState("idle");
-        setResendMsg(v.errors.resendFailed);
+        setResendMsg(/captcha/i.test(error.message) ? c.auth.captcha : v.errors.resendFailed);
         return;
       }
       setResendState("sent");
@@ -153,7 +171,11 @@ export function RecoverPassword() {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) {
         setResetStatus("idle");
-        setResetFormError(/password/i.test(error.message) ? r.errors.weakPassword : r.errors.generic);
+        // por el código que manda Supabase, no por el texto: «same_password» es la contraseña de siempre (antes se
+        // confundía con una contraseña débil y pedía 8 caracteres aunque los tuviera)
+        if (error.code === "same_password") setResetErrors({ password: r.errors.samePassword });
+        else if (error.code === "weak_password") setResetErrors({ password: r.errors.weakPassword });
+        else setResetFormError(r.errors.generic);
         return;
       }
       setResetStatus("success");
@@ -244,6 +266,7 @@ export function RecoverPassword() {
           </Button>
         </form>
 
+        <CaptchaBox captcha={captcha} />
         <p className="auth__foot">
           <button type="button" className="auth__forgot" onClick={onResend} disabled={resendState === "sending"}>
             {resendState === "sending" ? v.resending : v.resend}
@@ -281,6 +304,8 @@ export function RecoverPassword() {
           </div>
           {emailError && <p className="field__error">{emailError}</p>}
         </div>
+
+        <CaptchaBox captcha={captcha} />
 
         <Button type="submit" className="auth__submit" loading={status === "submitting"}>
           {status === "submitting" ? t.submitting : t.submit}

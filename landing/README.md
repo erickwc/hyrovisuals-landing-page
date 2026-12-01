@@ -34,8 +34,7 @@ Reescritura ligera de byhyro.com. Stack: Astro · Supabase · Resend · Cloudfla
   el título no quedó igual, se abre la otra página y `keepPlace` vuelve a la misma sección y tarjeta.
 - `public/boot.js`: tema, idioma y «Mi cuenta» antes de pintar (archivo aparte por la CSP de `public/_headers`).
 - Precios y reseñas reales de Supabase se leen **en el build** (`src/lib/supabase-rest.ts`) y el navegador
-  los refresca. Si Supabase no responde, quedan los planes de respaldo (`FALLBACK_PLANS`). El «desde» de la
-  cinta de arriba sale del plan más barato (`.js-from`).
+  los refresca. Si Supabase no responde, quedan los planes de respaldo (`FALLBACK_PLANS`).
 - Fotos de las gráficas en `public/gallery/`, capturas del programa en `public/shots/`.
 
 ## Desarrollo

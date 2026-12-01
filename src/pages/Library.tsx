@@ -4,7 +4,7 @@ import { fetchLibrary, type Product } from "../lib/account-data";
 import { fetchActiveAnnouncements, type PublicAnnouncement } from "../lib/announcements";
 import { Button } from "../components/Button";
 import { ProductBoard } from "../components/ProductBoard";
-import { ShoppingBag } from "../components/animate-ui/icons/hugeicons/shopping-bag";
+import { RichText } from "../components/RichText";
 import { Megaphone } from "../components/animate-ui/icons/hugeicons/megaphone";
 
 type Status = "loading" | "ready" | "empty" | "error";
@@ -34,17 +34,22 @@ export function Library() {
   return (
     <div className="dash__section">
       <div className="dash__head">
-        <p className="up dash__eyebrow">{t.eyebrow}</p>
         <h1 className="dash__title">{t.title}</h1>
+        <p className="sub dash__sub">{t.subtitle}</p>
       </div>
 
       {announcements.length > 0 && (
         <div className="lib-announce">
           {announcements.map((a) => (
             <p key={a.id}>
-              <Megaphone size={15} />
+              <Megaphone size={20} />
               <span>
-                <b>{a.title}</b> {a.body}
+                <b className="lib-announce__title">{a.title}</b>
+                {a.body && (
+                  <span>
+                    <RichText text={a.body} />
+                  </span>
+                )}
               </span>
             </p>
           ))}
@@ -52,21 +57,20 @@ export function Library() {
       )}
 
       {status === "loading" && (
-        <div className="lib-product lib-product--skel" aria-hidden="true">
-          <div className="lib-product__head">
-            <div className="lib-product__photo skel-block" />
-            <div className="lib-product__info">
-              <div className="skel-line" style={{ width: 160 }} />
-              <div className="skel-line" style={{ width: 90 }} />
+        <div role="status">
+          <span className="sr-only">{t.loading}</span>
+          <div className="lib-product lib-product--loading" aria-hidden="true">
+            <div className="lib-product__header">
+              <div className="lib-product__identity">
+                <div className="lib-product__image skel-block" />
+                <div className="skel-line" />
+              </div>
             </div>
-          </div>
-          <div className="lib-product__grid">
-            <div className="lib-product__block">
-              <div className="skel-line" style={{ width: "50%" }} />
+            <div className="lib-product__tools">
+              <section className="lib-install"><div className="skel-line" /></section>
+              <section className="lib-activation"><div className="skel-line" /></section>
             </div>
-            <div className="lib-product__block">
-              <div className="skel-line" style={{ width: "60%" }} />
-            </div>
+            <div className="lib-review"><div className="skel-line" /></div>
           </div>
         </div>
       )}
@@ -82,10 +86,9 @@ export function Library() {
 
       {status === "empty" && (
         <div className="dash-state">
-          <ShoppingBag size={28} className="dash-state__icon" />
           <p className="dash-state__title">{t.empty.title}</p>
           <p className="sub">{t.empty.subtitle}</p>
-          <Button href="/" size="sm">
+          <Button href="/" arrow>
             {t.empty.cta}
           </Button>
         </div>

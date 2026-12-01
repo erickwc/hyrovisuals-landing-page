@@ -11,8 +11,10 @@
   /* un paso más: selección y hover, tarjetas de socios, fila destacada del reparto */
   --raised: color-mix(in srgb, var(--text) 4%, var(--bg));
   --selected: var(--raised);
-  --ok-bg: #09814a;
-  --ok-text: #ffffff;
+  /* lo hecho (pagado, publicado, completado): un gris más claro que «en espera», con el texto a todo color.
+     El verde se veía chillón al lado del resto de la app */
+  --ok-bg: color-mix(in srgb, var(--text) 15%, var(--bg));
+  --ok-text: var(--text);
   --bad-bg: color-mix(in srgb, var(--red) 70%, #000);
   --bad-text: #ffffff;
   --bar-h: 56px;
@@ -795,7 +797,7 @@
   background: var(--selected);
 }
 
-/* estado como etiqueta de fondo sólido, sin borde ni punto: verde = hecho, gris = en espera, rojo = problema */
+/* estado como etiqueta de fondo sólido, sin borde ni punto: gris claro = hecho, gris tenue = en espera, rojo = problema */
 .status-pill {
   display: inline-flex;
   align-items: center;
@@ -818,6 +820,45 @@
   background: var(--bad-bg);
   color: var(--bad-text);
 }
+
+/* cliente en las tablas: foto (o iniciales) y correo; activación: «Activada» y cuándo */
+.client-cell { display: inline-flex; align-items: center; gap: 8px; min-width: 0; vertical-align: middle; }
+.client-cell__av {
+  width: 22px; height: 22px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 50%;
+  background: var(--raised); color: var(--muted); font: 600 9px/1 var(--body); letter-spacing: .02em;
+}
+.client-cell__av img { width: 100%; height: 100%; object-fit: cover; }
+.client-cell__mail { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activation-cell { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+
+/* reseñas: el orden en la web (flechas para subir y bajar) y el Instagram del cliente junto a su correo */
+.review-who { display: inline-flex; align-items: center; gap: 10px; }
+.review-ig { white-space: nowrap; }
+.review-order { list-style: none; margin: 0; padding: 0; }
+.review-order li {
+  display: grid; grid-template-columns: 24px minmax(160px, 220px) 56px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  padding: 10px 12px; border-top: 1px solid var(--line);
+}
+.review-order__n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.review-order__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.review-order__move { display: inline-flex; gap: 4px; }
+.icon-action {
+  width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--text); cursor: pointer;
+}
+.icon-action:hover:not(:disabled) { background: var(--raised); }
+.icon-action:disabled { opacity: .35; cursor: default; }
+.icon-action.is-up svg { transform: rotate(180deg); }
+.board__actions { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; }
+
+/* secciones de la web: nombre, si se ve y un interruptor */
+.section-toggles { list-style: none; margin: 0; padding: 0; }
+.section-toggles li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.switch { position: relative; width: 34px; height: 20px; flex: none; border-radius: 999px; background: var(--line-strong); cursor: pointer; transition: background-color .2s; }
+.switch i { position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); transition: transform .2s; }
+.switch.is-on { background: var(--text); }
+.switch.is-on i { background: var(--bg); transform: translateX(14px); }
+.switch:disabled { opacity: .5; cursor: progress; }
 
 /* formularios admin */
 .admin-field {
@@ -897,6 +938,43 @@
   font-size: 12px;
   color: var(--muted);
 }
+/* «Contenido» de un anuncio: la herramienta de negrita va arriba, dentro del mismo marco que el texto */
+.rich-field {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.rich-field:focus-within {
+  border-color: var(--line-strong);
+}
+.rich-field__tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.rich-field__tip {
+  font-size: 11px;
+  color: var(--muted);
+}
+.admin-field .rich-field textarea {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+/* cómo se verá el texto con sus negritas */
+.rich-preview {
+  margin: 0;
+  font: 400 12px/1.5 var(--body);
+  color: color-mix(in srgb, var(--text) 72%, transparent);
+}
+.rich-preview strong {
+  font-weight: 700;
+  color: var(--text);
+}
 
 /* formularios: rejilla de campos y acciones abajo (en tablero o en ventana modal) */
 .form-body {
@@ -961,6 +1039,12 @@
   padding-top: 7px;
   font: 500 12px/16px var(--body);
   color: var(--muted);
+}
+/* selector con su nota debajo (y no al lado) */
+.sp-field__control--stack {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
 }
 .sp-field__control.admin-field {
   max-width: none;

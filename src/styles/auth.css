@@ -11,23 +11,79 @@
   gap: 6px;
 }
 
+/* login, registro y recuperar contraseña: sin barra ni logo, solo el formulario en una tarjeta con relleno (como la
+   landing), centrada en la pantalla */
 .auth {
-  min-height: calc(100vh - var(--nav-h));
-  display: flex;
-  align-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 440px);
   justify-content: center;
-  padding: clamp(32px, 7vw, 64px) var(--pad);
+  align-content: center;
+  width: min(100% - 2 * var(--pad), 1180px);
+  margin: 0 auto;
+  padding-block: clamp(28px, 6vw, 64px);
+}
+/* la cabeza de la mascota, arriba a la izquierda: vuelve a la landing. Se inclina un poco al pasar el cursor */
+.auth__home {
+  position: absolute;
+  top: clamp(14px, 2.4vw, 26px);
+  left: clamp(14px, 2.4vw, 30px);
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.auth__home img {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+}
+.auth__home:hover {
+  transform: rotate(-8deg) scale(1.06);
+}
+.auth__home:active {
+  transform: scale(0.94);
+}
+.auth__home:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth__home,
+  .auth__home:hover,
+  .auth__home:active {
+    transition: none;
+    transform: none;
+  }
+}
+/* en el teléfono la tarjeta empieza más abajo, para no quedar debajo de la mascota */
+@media (max-width: 600px) {
+  .auth {
+    padding-top: 96px;
+  }
 }
 .auth__card {
   width: 100%;
-  max-width: 360px;
+  padding: clamp(24px, 3vw, 38px);
+  border-radius: 22px;
+  background: var(--card);
 }
 .auth__eyebrow {
-  color: var(--muted);
-  margin-bottom: 10px;
+  color: var(--red);
+  margin-bottom: 12px;
+  letter-spacing: 0.1em;
 }
 .auth__title {
-  font-size: clamp(24px, 4vw, 30px);
+  font-family: var(--brand);
+  font-weight: 700;
+  font-synthesis: none;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  font-size: clamp(26px, 3.2vw, 36px);
 }
 .auth__sub {
   max-width: none;
@@ -50,11 +106,11 @@
 .field__control {
   display: flex;
   align-items: center;
-  height: 46px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding-inline: 14px;
-  background: var(--panel);
+  height: 48px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding-inline: 16px;
+  background: var(--card-2);
   transition: border-color 0.2s;
 }
 .field__control:focus-within {
@@ -100,23 +156,22 @@
   font-size: 12px;
 }
 
-.auth__row {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 10px;
-}
+/* enlaces del formulario sin subrayado: se distinguen por el color y se aclaran al pasar el cursor */
 .auth__forgot {
-  font: 500 12px var(--body);
+  /* mismo tamaño y peso que «¿No tienes cuenta?» (.auth__foot) */
+  font: 400 13px var(--body);
   color: var(--muted);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
+  transition: color 0.15s;
 }
 .auth__forgot:hover {
   color: var(--text);
 }
 
+/* el botón tan alto como los campos (48px), para que no se vea delgado a su lado */
 .auth__submit {
   width: 100%;
+  height: 48px;
   margin-top: 22px;
 }
 .auth__spinner {
@@ -156,6 +211,22 @@
 }
 .auth__foot a {
   color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.auth__foot a:hover {
+  color: var(--red);
+}
+/* segunda línea del pie, pegada a la primera: «¿Olvidaste tu contraseña?» debajo de «¿No tienes cuenta?» */
+.auth__foot--next {
+  margin-top: 10px;
+}
+/* y gris como la pregunta de arriba (no blanca como «Crear cuenta») */
+.auth__foot a.auth__forgot {
+  color: var(--muted);
+  font-weight: 400;
+}
+.auth__foot a.auth__forgot:hover {
+  color: var(--text);
 }

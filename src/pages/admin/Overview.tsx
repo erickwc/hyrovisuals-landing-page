@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { fetchAlerts, fetchOverview, type Alert, type OverviewData } from "../../lib/admin-data";
 import { SelectField } from "./SelectField";
 import { presetPeriods, formatMoney, formatDate, formatTime, type Period } from "./periods";
-import { PARTNERS, Pager, PeriodFilter, PlanCell, STATUS_LABEL, TrendLine, capitalize, share, trend } from "./shared";
+import { ActivationCell, ClientCell, PARTNERS, Pager, PeriodFilter, PlanCell, STATUS_LABEL, TrendLine, capitalize, share, trend } from "./shared";
 import { AnimateIcon } from "../../components/animate-ui/icons/icon";
 import { TriangleAlert } from "../../components/animate-ui/icons/hugeicons/triangle-alert";
 import { Search01 } from "../../components/animate-ui/icons/hugeicons/search-01";
@@ -267,6 +267,7 @@ export function Overview() {
                         <th className="is-num">Monto vendido</th>
                         <th>Descuento</th>
                         <th>Estado</th>
+                        <th>Activación</th>
                         <th>Fecha</th>
                         <th>Hora</th>
                       </tr>
@@ -274,7 +275,7 @@ export function Overview() {
                     <tbody>
                       {pagedRecent.map((row) => (
                         <tr key={row.id}>
-                          <td>{row.profiles?.email ?? "—"}</td>
+                          <td>{row.profiles ? <ClientCell email={row.profiles.email} avatar={row.profiles.avatar_url} name={row.profiles.name} /> : "—"}</td>
                           <td>
                             <PlanCell planId={row.plan_id} />
                           </td>
@@ -293,6 +294,9 @@ export function Overview() {
                             <span className="status-pill" data-status={row.status}>
                               {STATUS_LABEL[row.status] ?? row.status}
                             </span>
+                          </td>
+                          <td>
+                            <ActivationCell at={row.activated_at} />
                           </td>
                           <td className="is-muted">{formatDate(row.created_at)}</td>
                           <td className="is-muted">{formatTime(row.created_at)}</td>

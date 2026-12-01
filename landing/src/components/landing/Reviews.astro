@@ -19,6 +19,8 @@ const initials = (n: string | null) => (n || 'H').split(/\s+/).map((w) => w[0]).
       <p class="sec-lead">{d.rev.lead}</p>
     </header>
     <div class="rv-grid">
+      <!-- una reseña a la vez: si hay varias, van cambiando solas (landing.ts) y se pasan con las flechas -->
+      <div class="rv-stage">
       <div class="reviews" id="reviews" data-verified={d.rev.verified} data-anon={d.rev.anon} data-empty={d.rev.empty}>
         {reviews && reviews.length ? reviews.map((r) => (
           <figure class="rv">
@@ -28,10 +30,21 @@ const initials = (n: string | null) => (n || 'H').split(/\s+/).map((w) => w[0]).
             <blockquote class="rv-q">“{r.text}”</blockquote>
             <figcaption class="rv-who">
               <span class="rv-av">{r.avatarUrl ? <img src={r.avatarUrl} alt="" width="40" height="40" loading="lazy" /> : initials(r.name)}</span>
-              <span><b>{r.name || d.rev.anon}</b><small>{d.rev.verified}</small></span>
+              <span>
+                {r.instagram
+                  ? <a class="rv-ig" href={`https://instagram.com/${r.instagram}`} target="_blank" rel="noopener noreferrer"><Icon name="instagram" />@{r.instagram}</a>
+                  : <b>{r.name || d.rev.anon}</b>}
+                <small>{d.rev.verified}</small>
+              </span>
             </figcaption>
           </figure>
         )) : <p class="rv rv-empty">{reviews ? d.rev.empty : d.rev.error}</p>}
+      </div>
+      <div class="rv-nav" hidden>
+        <span class="rv-count"></span>
+        <button class="rv-arrow" type="button" data-step="-1" aria-label={d.a11y.prev}><Icon name="arrowLeft" /></button>
+        <button class="rv-arrow" type="button" data-step="1" aria-label={d.a11y.next}><Icon name="arrowRight" /></button>
+      </div>
       </div>
       <a class="rv rv-cta" id="reviewCta" href="/login?next=%2Fcuenta%2Fbiblioteca">
         <b>{d.rev.ctaT}</b>
@@ -40,5 +53,6 @@ const initials = (n: string | null) => (n || 'H').split(/\s+/).map((w) => w[0]).
       </a>
     </div>
     <template id="starTpl"><Icon name="star" /></template>
+    <template id="igTpl"><Icon name="instagram" /></template>
   </div>
 </section>

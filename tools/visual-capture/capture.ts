@@ -416,9 +416,9 @@ const WARM_UP_BARS = 6;
 const SETTINGS = {
   theme: "ember", customColor: "#ff0000", customSecondary: "#ffffff", style: "classic",
   intensity: 1.5, sensitivity: 1.1885022274370185, smoothing: 0.95, vuReference: -10,
-  // en la web el espectrograma corre 3× y las efemérides van a menos de la mitad: con la canción (muy fuerte) todas las
-  // bandas llegaban al borde y se veía un círculo lleno
-  mirrorSpeed: 1, mirrorGlow: 0, spectrogramSpeed: 3, phaseCoreSpeed: 1,
+  // en la web el espectrograma corre a 14,5× (así lo quiere Erick: franjas horizontales que corren rápido) y las
+  // efemérides van a menos de la mitad: con la canción (muy fuerte) todas las bandas llegaban al borde y se veía un círculo lleno
+  mirrorSpeed: 1, mirrorGlow: 0, spectrogramSpeed: 14.5, phaseCoreSpeed: 1,
   moduleSensitivity: { pixelorb: 3, dna: 1.42, mascot: 2.25, ephemeris: 0.45 } as Record<string, number>,
   moduleTuning: {
     phase: { thickness: 1.3 },
@@ -431,9 +431,11 @@ const SETTINGS = {
 };
 // En la web todas reaccionan más que en el programa, para que se note el audio: transientes al máximo (2) en las
 // gráficas del inicio y sensibilidad general más fuerte (los refuerzos de cada gráfica se mantienen).
-// Las ondas cromáticas quedan como en el programa: Erick las quiere así.
-const KEEP = ["rgbwaves"];
+// Las ondas cromáticas y el haz prismático quedan como en el programa: Erick los quiere así. El haz va con su
+// sensibilidad individual de 25 % y transientes al 100 % (más fuerte se satura y se queda pegado abajo, como escalones).
+const KEEP = ["rgbwaves", "prism"];
 SETTINGS.moduleSensitivity.rgbwaves = SETTINGS.sensitivity / 1.6;
+SETTINGS.moduleSensitivity.prism = (0.25 * SETTINGS.sensitivity) / 1.6;
 // las efemérides quedan como Erick las aprobó (0,45 con la sensibilidad anterior): más fuerte vuelven a llenar el círculo
 SETTINGS.moduleSensitivity.ephemeris = (0.45 * SETTINGS.sensitivity) / 1.6;
 SETTINGS.sensitivity = 1.6;
@@ -491,8 +493,8 @@ const loadSong = () => (song ??= (async () => {
 // rec: tamaño al que se graba respecto a su lugar (las de miles de puntos se graban más chicas y se redibujan grandes)
 type Job = { id: string; module: string; w: number; h: number; at?: number; every?: number; bars?: number; interpolate?: boolean; scale?: { c: number; r: number } };
 const HEAVY: Record<string, Partial<Job> & { rec?: number }> = {
-  // ADN: miles de partículas, a 15 cuadros por segundo y con coordenadas de 1/8 px
-  dna: { every: 4, scale: { c: 8, r: 1000 }, rec: 0.75 },
+  // ADN ya va como video (frames() + encode.sh), a su tamaño completo. Como trazo era así:
+  // dna: { every: 4, scale: { c: 8, r: 1000 }, rec: 0.75 },
   // muchas curvas por cuadro: a 30 cuadros por segundo, el reproductor calcula los intermedios
   phasecore: { every: 2 },
   // líneas que se desplazan: los intermedios mezclan puntos que suben y bajan mucho y la línea tiembla, así que van a
@@ -782,5 +784,144 @@ async function frames(ids: string[], themes: ("dark" | "light")[] = ["dark", "li
 }
 const framesState = { done: [] as string[], finished: false, running: "", error: "" };
 
-Object.assign(window, { runAll, captureState: state, gallery, galleryState, JOBS, frames, framesState, SETTINGS });
+/* Video de cada combinación del inicio: todas sus gráficas en un solo cuadro de 1240 × 540, cada una en su lugar.
+   Se dibujan a la vez (a 2×) con su tramo de la canción y se juntan; el inicio reproduce un solo video por combinación
+   y cada recuadro dibuja su pedazo (app.js · heroGrid). Cuadros PNG en frames/combo-cN-<tema>/, para encode-combos.sh. */
+async function comboFrames(indexes: number[], themes: ("dark" | "light")[] = ["dark", "light"], ratio = 2) {
+  const [{ Visualizer }, tuning, mirror, dsp, programme, stereo, audio, themesMod] = await Promise.all([
+    import("@hyro/src/visuals/modules"), import("@hyro/src/visuals/tuning"), import("@hyro/src/visuals/mirror"), import("@hyro/src/audio/dsp"),
+    import("@hyro/public/programme-meter.js"), import("@hyro/public/stereo-meter.js"), loadSong(), import("@hyro/src/themes"),
+  ]);
+  await Promise.all([document.fonts.load('500 12px "Space Grotesk"'), document.fonts.ready]);
+  tuning.setModuleTuning(SETTINGS.moduleTuning as never);
+  mirror.setMirrorGlow(SETTINGS.mirrorGlow);
+  framesState.done = []; framesState.finished = false; framesState.error = "";
+  const s = SETTINGS, W = 1240, H = 540;
+  const lib = { SpectrumAnalyzer: dsp.SpectrumAnalyzer, ProgrammeMeter: programme.ProgrammeMeter, StereoMeter: stereo.StereoMeter, emptyMetrics: dsp.emptyMetrics } as unknown as SongLib;
+  try {
+    for (const i of indexes) {
+      const places = slots(i) as { id: string; module: string; x: number; y: number; w: number; h: number }[];
+      for (const theme of themes) {
+        const name = `combo-c${i + 1}-${theme}`, mode = theme === "dark" ? "black" : "light";
+        const bg = (themesMod as unknown as { resolvePalette: (...a: unknown[]) => { bg: string } }).resolvePalette(s.theme, s.style, mode, s.customColor, s.customSecondary).bg;
+        framesState.running = name;
+        pixelRatio = ratio;
+        const stage = document.getElementById("stage")!;
+        stage.innerHTML = "";
+        stage.style.cssText = `position:relative;width:${W}px;height:${H}px`;
+        clock = 1000;
+        // el mismo tramo de la canción para todas las gráficas de la combinación
+        const from = SECTION + i * BARS * BAR - WARM_UP_BARS * BAR;
+        const tiles = places.map((p) => {
+          const canvas = document.createElement("canvas");
+          canvas.style.cssText = `position:absolute;left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px`;
+          stage.appendChild(canvas);
+          const v = new Visualizer(canvas, p.module as never);
+          v.measure();
+          return { p, canvas, v, engine: new SongEngine(audio.L, audio.R, audio.rate, from, lib) };
+        });
+        let steps = 0;
+        const step = () => {
+          clock += 1000 / FPS;
+          const at = from + (steps++ * BAR) / STEPS_PER_BAR;
+          for (const t of tiles) {
+            const frame = t.engine.frame(at, s.smoothing);
+            t.v.draw(frame as never, s.theme as never, s.intensity, clock, s.vuReference, s.style as never, mode, s.customColor, s.sensitivity * (s.moduleSensitivity[t.p.module] || 1), "off", s.customSecondary, null, false, s.spectrogramSpeed, s.mirrorSpeed, "left", s.phaseCoreSpeed);
+          }
+        };
+        const warmUp = WARM_UP_BARS * STEPS_PER_BAR;
+        while (steps < warmUp) { step(); if (steps % 20 === 0) await nextPaint(); }
+        // el cuadro lleva el fondo de las gráficas (el video no tiene transparencia); cada una se reduce a su lugar
+        const out = document.createElement("canvas");
+        out.width = W; out.height = H;
+        const oc = out.getContext("2d")!;
+        oc.imageSmoothingQuality = "high";
+        const total = BARS * STEPS_PER_BAR + OVERLAP;
+        for (let f = 0; f < total; f++) {
+          step();
+          oc.fillStyle = bg; oc.fillRect(0, 0, W, H);
+          for (const t of tiles) oc.drawImage(t.canvas, t.p.x, t.p.y, t.p.w, t.p.h);
+          const blob = await new Promise<Blob>((done) => out.toBlob((b) => done(b!), "image/png"));
+          await fetch(`/frame?name=${name}&n=${String(f).padStart(4, "0")}`, { method: "POST", body: blob });
+        }
+        tiles.forEach((t) => t.v.dispose());
+        pixelRatio = 1;
+        stage.style.cssText = "";
+        framesState.done.push(`${name} ${W}x${H} bg=${bg} ${tiles.length} gráficas`);
+      }
+    }
+  } catch (error) {
+    framesState.error = `${framesState.running}: ${String(error)}`;
+  }
+  pixelRatio = 1;
+  framesState.finished = true;
+}
+/* Fotos de la galería de la landing (sección «Gráficas»): cada gráfica del programa con la canción y los ajustes de
+   Erick, en un solo instante y a 2×, como webp en public/landing/gallery/<nombre>-<tema>.webp.
+   list: [nombre del archivo, gráfica que se dibuja, apariencia del VU si es el VU Meter ('original', 'modern'…)]. */
+async function stills(list: [string, string, string?][], w = 400, h = 250, themes: ("dark" | "light")[] = ["dark", "light"], ratio = 2) {
+  const [{ Visualizer }, tuning, mirror, dsp, programme, stereo, audio, themesMod] = await Promise.all([
+    import("@hyro/src/visuals/modules"), import("@hyro/src/visuals/tuning"), import("@hyro/src/visuals/mirror"), import("@hyro/src/audio/dsp"),
+    import("@hyro/public/programme-meter.js"), import("@hyro/public/stereo-meter.js"), loadSong(), import("@hyro/src/themes"),
+  ]);
+  await Promise.all([document.fonts.load('500 12px "Space Grotesk"'), document.fonts.ready]);
+  tuning.setModuleTuning(SETTINGS.moduleTuning as never);
+  mirror.setMirrorGlow(SETTINGS.mirrorGlow);
+  stillsState.done = []; stillsState.finished = false; stillsState.error = "";
+  const s = SETTINGS;
+  // el mismo tramo que la segunda combinación del inicio (un «drop»), justo después del golpe de un compás
+  const at = 2 * BAR, pick = 8;
+  try {
+    for (const [name, module, vuLook] of list) {
+      const tunes = SETTINGS.moduleTuning as Record<string, Record<string, unknown>>;
+      tuning.setModuleTuning((vuLook ? { ...tunes, vu: { ...tunes.vu, vuLook } } : tunes) as never);
+      for (const theme of themes) {
+        const mode = theme === "dark" ? "black" : "light";
+        const bg = (themesMod as unknown as { resolvePalette: (...a: unknown[]) => { bg: string } }).resolvePalette(s.theme, s.style, mode, s.customColor, s.customSecondary).bg;
+        stillsState.running = `${name}-${theme}`;
+        pixelRatio = ratio;
+        const stage = document.getElementById("stage")!;
+        stage.innerHTML = `<canvas style="width:${w}px;height:${h}px"></canvas>`;
+        const canvas = stage.querySelector("canvas")!;
+        clock = 1000;
+        const from = SECTION + at - WARM_UP_BARS * BAR;
+        const engine = new SongEngine(audio.L, audio.R, audio.rate, from, { SpectrumAnalyzer: dsp.SpectrumAnalyzer, ProgrammeMeter: programme.ProgrammeMeter, StereoMeter: stereo.StereoMeter, emptyMetrics: dsp.emptyMetrics } as unknown as SongLib);
+        let steps = 0;
+        const v = new Visualizer(canvas, module as never);
+        v.measure();
+        const step = () => {
+          clock += 1000 / FPS;
+          const frame = engine.frame(from + (steps++ * BAR) / STEPS_PER_BAR, s.smoothing);
+          v.draw(frame as never, s.theme as never, s.intensity, clock, s.vuReference, s.style as never, mode, s.customColor, s.sensitivity * (s.moduleSensitivity[module] || 1), "off", s.customSecondary, null, false, s.spectrogramSpeed, s.mirrorSpeed, "left", s.phaseCoreSpeed);
+        };
+        step();
+        if (module === "mascot") {
+          const began = Date.now();
+          while (canvas.dataset.mascotReady !== "true" && Date.now() - began < 8000) { await new Promise((done) => setTimeout(done, 100)); step(); }
+        }
+        const until = WARM_UP_BARS * STEPS_PER_BAR + pick;
+        while (steps < until) { step(); if (steps % 40 === 0) await nextPaint(); }
+        // la foto lleva el fondo de la gráfica, como en el programa
+        const out = document.createElement("canvas");
+        out.width = canvas.width; out.height = canvas.height;
+        const oc = out.getContext("2d")!;
+        oc.fillStyle = bg; oc.fillRect(0, 0, out.width, out.height);
+        oc.drawImage(canvas, 0, 0);
+        const blob = await new Promise<Blob>((done) => out.toBlob((b) => done(b!), "image/webp", 0.82));
+        await fetch(`/still?name=${name}-${theme}.webp`, { method: "POST", body: blob });
+        v.dispose();
+        pixelRatio = 1;
+        stillsState.done.push(`${name}-${theme} ${out.width}x${out.height} ${Math.round(blob.size / 1024)}KB`);
+      }
+    }
+  } catch (error) {
+    stillsState.error = `${stillsState.running}: ${String(error)}`;
+  }
+  pixelRatio = 1;
+  stillsState.finished = true;
+}
+const stillsState = { done: [] as string[], finished: false, running: "", error: "" };
+
+
+Object.assign(window, { runAll, captureState: state, gallery, galleryState, JOBS, frames, framesState, comboFrames, stills, stillsState, SETTINGS });
 document.title = "capture-ready";

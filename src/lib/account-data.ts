@@ -67,8 +67,16 @@ export const orderNumber = (purchase: Purchase) => purchase.id.slice(0, 8).toUpp
 export type Review = {
   rating: number;
   comment: string;
+  /** usuario de Instagram (sin @) que se muestra y enlaza en la reseña de la web; opcional */
+  instagram: string;
   updatedAt: string;
 };
+
+/** Limpia lo que escribe el cliente: acepta «@usuario», «usuario» o el enlace a su perfil. Vacío si no es válido. */
+export function cleanInstagram(raw: string): string {
+  const v = raw.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "");
+  return /^[A-Za-z0-9._]{1,30}$/.test(v) ? v : "";
+}
 
 function db() {
   if (!supabase) throw new Error("Falta configurar Supabase (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).");
@@ -212,13 +220,13 @@ export async function fetchReview(productId: string): Promise<Review | null> {
 
   const { data, error } = await db()
     .from("reviews")
-    .select("rating, comment, updated_at")
+    .select("rating, comment, instagram, updated_at")
     .eq("user_id", userId)
     .eq("product_id", productId)
     .maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  return { rating: data.rating, comment: data.comment, updatedAt: data.updated_at };
+  return { rating: data.rating, comment: data.comment, instagram: data.instagram ?? "", updatedAt: data.updated_at };
 }
 
 export async function deleteReview(productId: string): Promise<void> {
@@ -228,15 +236,16 @@ export async function deleteReview(productId: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function saveReview(productId: string, rating: number, comment: string): Promise<Review> {
+export async function saveReview(productId: string, rating: number, comment: string, instagram = ""): Promise<Review> {
   const userId = await currentUserId();
   if (!userId) throw new Error("No autenticado");
 
+  const ig = cleanInstagram(instagram);
   const { data, error } = await db()
     .from("reviews")
-    .upsert({ user_id: userId, product_id: productId, rating, comment }, { onConflict: "user_id,product_id" })
-    .select("rating, comment, updated_at")
+    .upsert({ user_id: userId, product_id: productId, rating, comment, instagram: ig || null }, { onConflict: "user_id,product_id" })
+    .select("rating, comment, instagram, updated_at")
     .single();
   if (error) throw error;
-  return { rating: data.rating, comment: data.comment, updatedAt: data.updated_at };
+  return { rating: data.rating, comment: data.comment, instagram: data.instagram ?? "", updatedAt: data.updated_at };
 }

@@ -8,6 +8,33 @@ import { Cancel01 } from "../../components/animate-ui/icons/hugeicons/cancel-01"
 import { AnimateIcon } from "../../components/animate-ui/icons/icon";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
+/** Cliente en una tabla: su foto (o sus iniciales) y su correo. */
+export function ClientCell({ email, avatar, name }: { email: string; avatar?: string | null; name?: string | null }) {
+  const initials = (name || email).replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "·";
+  return (
+    <span className="client-cell">
+      <span className="client-cell__av" aria-hidden="true">
+        {avatar && /^https:\/\//.test(avatar) ? <img src={avatar} alt="" width={22} height={22} loading="lazy" /> : initials}
+      </span>
+      <span className="client-cell__mail">{email}</span>
+    </span>
+  );
+}
+
+/** Si el cliente ya activó su compra (y cuándo): la política de reembolsos no aplica después de activar. */
+export function ActivationCell({ at }: { at?: string | null }) {
+  if (!at) return <span className="is-muted">Sin activar</span>;
+  const d = new Date(at);
+  return (
+    <span className="activation-cell">
+      <span className="status-pill" data-status="completed">Activada</span>
+      <span className="is-muted">
+        {new Intl.DateTimeFormat("es-SV", { dateStyle: "medium" }).format(d)} · {new Intl.DateTimeFormat("es-SV", { timeStyle: "short" }).format(d)}
+      </span>
+    </span>
+  );
+}
+
 export const STATUS_LABEL: Record<string, string> = {
   paid: "Pagado",
   pending: "Pendiente",

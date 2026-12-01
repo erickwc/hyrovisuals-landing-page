@@ -30,11 +30,27 @@ function write(key: string, value: string) {
   }
 }
 
+// el idioma de la landing que se estaba leyendo en esta pestaña (lo deja landing/public/boot.js)
+const PAGE_LANG = "hyro.lang.now";
+function readPageLang(): Lang | null {
+  try {
+    const v = sessionStorage.getItem(PAGE_LANG);
+    return v === "es" || v === "en" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/* Tema e idioma, los mismos de la landing (así el login abre igual que la página de donde se vino):
+   - idioma: el de la landing que se estaba leyendo en esta pestaña; si no, el elegido antes; si no, el del navegador;
+   - tema: el elegido antes; si no, el del sistema (la landing hace lo mismo en boot.js). */
 export function PrefsProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(
-    () => read("hyro.lang", ["es", "en"] as const) ?? (navigator.language?.toLowerCase().startsWith("es") ? "es" : "en"),
+    () => readPageLang() ?? read("hyro.lang", ["es", "en"] as const) ?? (navigator.language?.toLowerCase().startsWith("es") ? "es" : "en"),
   );
-  const [theme, setTheme] = useState<Theme>(() => read("hyro.theme", ["dark", "light"] as const) ?? "dark");
+  const [theme, setTheme] = useState<Theme>(
+    () => read("hyro.theme", ["dark", "light"] as const) ?? (window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark"),
+  );
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -48,6 +64,11 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   const setLang = useCallback((l: Lang) => {
     setLangState(l);
     write("hyro.lang", l);
+    try {
+      sessionStorage.setItem(PAGE_LANG, l);
+    } catch {
+      /* sin almacenamiento: vale para esta visita */
+    }
   }, []);
 
   const toggleTheme = useCallback(() => {

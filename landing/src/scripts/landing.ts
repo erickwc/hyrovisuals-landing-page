@@ -1,9 +1,10 @@
 /* Hyro Visuals — lo poco que hace falta en el navegador.
    Cada parte arranca por separado: si una falla, las demás siguen funcionando. */
-import { fetchAccount, fetchPlans, fetchReviews, subscribe, type Plan, type Review } from '../lib/supabase-rest';
+import { fetchAccount, fetchAnnouncements, fetchHiddenSections, fetchPlans, fetchReviews, hiddenCss, subscribe, type Announcement, type Plan, type Review } from '../lib/supabase-rest';
 // @ts-ignore: reproductor en JS puro (copia de Hyro visual/web-loops/site/hvl-player.js)
 import { mountAll } from '../lib/hvl-player.js';
 import { planName, priceParts, invoiceNo, barcodeText, ticketDate, barcodePath } from '../lib/ticket';
+import { richHtml } from '../lib/rich';
 import { tour } from './tour';
 
 const $ = <T extends Element = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s);
@@ -22,7 +23,7 @@ const safe = (name: string, fn: () => void) => {
 const TEXT_ATTRS = ['aria-label', 'title', 'alt', 'placeholder', 'href', 'data-tip', 'data-names', 'data-empty', 'data-verified',
   'data-suggest', 'data-new', 'data-msg', 'data-lang', 'data-index', 'data-i18n', 'data-anon'];
 // partes que arman los scripts: no se comparan (se repintan con lang:change)
-const OWN_PARTS = '#searchResults, #reviews, #buyPlans, script, style, template, canvas, svg';
+const OWN_PARTS = '#searchResults, #reviews, #buyPlans, #announce, script, style, template, canvas, svg';
 // Lo que no es texto de la página no cuenta al emparejar: scripts, estilos… y lo que agregan otros. En byhyro.com
 // Cloudflare mete su script de estadísticas al abrir la página pero no al traerla con fetch: con una comparación
 // estricta (misma cantidad de hijos) no se copiaba nada y el idioma no cambiaba.
@@ -104,7 +105,7 @@ function nav() {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // abrir en otra pestaña sigue funcionando
     e.preventDefault();
     const href = toggle.getAttribute('href')!;
-    try { localStorage.setItem('hyro.lang', toggle.dataset.lang!); } catch {}
+    try { localStorage.setItem('hyro.lang', toggle.dataset.lang!); sessionStorage.setItem('hyro.lang.now', toggle.dataset.lang!); } catch {}
     try {
       swapLanguage(await fetchOther(), href);
       other = null; // ahora el botón apunta al idioma de antes
@@ -383,9 +384,6 @@ function buy() {
   fetchPlans().then((next) => {
     if (!next.length || JSON.stringify(next) === JSON.stringify(plans)) return;
     plans = next;
-    // la cinta de arriba dice «desde» el plan más barato
-    const from = Math.min(...next.map((p) => p.price));
-    $$('.js-from').forEach((e) => { e.textContent = Number.isInteger(from) ? String(from) : from.toFixed(2); });
     buildPlans();
     render();
   }).catch((e) => console.warn('[Hyro] precios', e.message));
@@ -428,22 +426,111 @@ function reviews() {
       stars.append(s);
     }
     fig.append(stars);
+    // con Instagram: su @usuario enlazado a su perfil (el icono se copia del que ya dibujó el build)
+    const ig = r.instagram && /^[A-Za-z0-9._]{1,30}$/.test(r.instagram) ? r.instagram : null;
+    const who = ig
+      ? `<a class="rv-ig" href="https://instagram.com/${ig}" target="_blank" rel="noopener noreferrer">${igIcon}@${esc(ig)}</a>`
+      : `<b>${esc(r.name || box.dataset.anon!)}</b>`;
     fig.insertAdjacentHTML('beforeend',
-      `<blockquote class="rv-q">“${esc(r.text)}”</blockquote><figcaption class="rv-who"><span class="rv-av">${r.avatarUrl ? `<img src="${esc(r.avatarUrl)}" alt="" width="40" height="40" loading="lazy">` : esc(initials(r.name))}</span><span><b>${esc(r.name || box.dataset.anon!)}</b><small>${esc(box.dataset.verified!)}</small></span></figcaption>`);
+      `<blockquote class="rv-q">“${esc(r.text)}”</blockquote><figcaption class="rv-who"><span class="rv-av">${r.avatarUrl ? `<img src="${esc(r.avatarUrl)}" alt="" width="40" height="40" loading="lazy">` : esc(initials(r.name))}</span><span>${who}<small>${esc(box.dataset.verified!)}</small></span></figcaption>`);
     return fig;
   };
+  const igIcon = $('#igTpl') ? ($<HTMLTemplateElement>('#igTpl')!.innerHTML) : '';
+
+  /* Una reseña a la vez, del mismo tamaño (todas apiladas en la misma celda): si hay varias, cada 7 s pasa a la
+     siguiente con un fundido; se detiene con el cursor encima o con el foco dentro, y se pasan con las flechas. */
+  const nav = $('.rv-nav'), count = $('.rv-count');
+  let at = 0, timer = 0;
+  const cards = () => $$<HTMLElement>('.rv:not(.rv-empty)', box);
+  const show = (k: number) => {
+    const list = cards();
+    if (!list.length) return;
+    at = (k + list.length) % list.length;
+    list.forEach((c, i) => {
+      c.classList.toggle('is-on', i === at);
+      c.toggleAttribute('inert', i !== at);
+    });
+    if (count) count.textContent = `${at + 1} / ${list.length}`;
+  };
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const stop = () => { clearInterval(timer); timer = 0; };
+  const play = () => {
+    stop();
+    if (cards().length > 1 && !reduced.matches) timer = window.setInterval(() => { if (!document.hidden) show(at + 1); }, 7000);
+  };
+  const setup = () => {
+    const n = cards().length;
+    if (nav) nav.hidden = n < 2;
+    box.classList.toggle('is-rotating', n > 1);
+    show(Math.min(at, Math.max(0, n - 1)));
+    play();
+  };
+  nav?.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-step]');
+    if (!b) return;
+    show(at + Number(b.dataset.step));
+    play();
+  });
+  const stage = $('.rv-stage');
+  stage?.addEventListener('pointerenter', stop);
+  stage?.addEventListener('pointerleave', play);
+  stage?.addEventListener('focusin', stop);
+  stage?.addEventListener('focusout', play);
+  setup();
   let shown: Review[] | null = null; // las que trajo Supabase (para repintarlas si cambia el idioma)
   const paint = (list: Review[]) => {
     shown = list;
-    if (!list.length) { box.innerHTML = `<p class="rv rv-empty">${esc(box.dataset.empty!)}</p>`; return; }
+    if (!list.length) { box.innerHTML = `<p class="rv rv-empty">${esc(box.dataset.empty!)}</p>`; setup(); return; }
     box.replaceChildren(...list.map(card));
+    setup();
   };
   fetchReviews().then(paint).catch((e) => console.warn('[Hyro] reseñas', e.message));
   // otro idioma: las mismas reseñas con sus rótulos («Cliente verificado»…); sin Supabase, las de la otra página
   document.addEventListener('lang:change', (e) => {
     if (shown) paint(shown);
-    else box.innerHTML = (e as CustomEvent<Document>).detail.querySelector('#reviews')?.innerHTML ?? box.innerHTML;
+    else { box.innerHTML = (e as CustomEvent<Document>).detail.querySelector('#reviews')?.innerHTML ?? box.innerHTML; setup(); }
   });
+}
+
+/* ---------- Anuncios de /admin/anuncios (ubicación «Landing») ----------
+   El build ya los trae; aquí se vuelven a leer (para que publicar o retirar uno no espere a publicar la web) y
+   se pueden cerrar: el cerrado no vuelve a salir en esta visita. */
+function announce() {
+  const box = $('#announce')!;
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  // los anuncios no se cierran: se ven hasta que el panel los retira o vence su fecha
+  const tidy = () => { box.hidden = !$('.announce-item', box); };
+  // alto de las franjas en --ann-h: el título y los saltos a cada sección lo dejan libre
+  const measure = () => root.style.setProperty('--ann-h', `${box.hidden ? 0 : box.offsetHeight}px`);
+  new ResizeObserver(measure).observe(box);
+  const paint = (list: Announcement[]) => {
+    box.innerHTML = list.map((a) => `<p class="announce-item" data-id="${esc(a.id)}" data-tone="${a.tone}">${a.badge ? `<span class="announce-badge">${esc(a.badge)}</span>` : ''}<span class="announce-text"><b>${esc(a.title)}</b>${a.body ? `<span>${richHtml(a.body)}</span>` : ''}</span>${a.countdown ? `<span class="announce-count" data-ends="${esc(a.endsAt!)}"></span>` : ''}</p>`).join('');
+    tidy();
+    tick();
+  };
+  // cuenta atrás «Termina en 1 D 11 H» (minutos en el último día); al llegar a cero el anuncio se quita
+  const tick = () => {
+    $$<HTMLElement>('.announce-count', box).forEach((c) => {
+      const left = Date.parse(c.dataset.ends!) - Date.now();
+      if (!(left > 0)) { c.closest('.announce-item')?.remove(); return; }
+      const m = Math.floor(left / 60000), dd = Math.floor(m / 1440), hh = Math.floor((m % 1440) / 60), mm = m % 60;
+      const parts = dd ? [`${dd} D`, `${hh} H`] : hh ? [`${hh} H`, `${mm} M`] : [`${Math.max(mm, 1)} M`];
+      c.innerHTML = `${esc(box.dataset.ends!)} <b>${parts.join(' ')}</b>`;
+    });
+    box.hidden = !$('.announce-item', box);
+  };
+  setInterval(tick, 30000);
+  tidy();
+  tick();
+  measure();
+  fetchAnnouncements().then(paint).catch((e) => console.warn('[Hyro] anuncios', e.message));
+}
+
+/* ---------- Secciones que el admin ocultó: la misma regla del build, pero con lo último del panel ---------- */
+function sections() {
+  const style = $('#hiddenSections');
+  if (!style) return;
+  fetchHiddenSections().then((ids) => { style.textContent = hiddenCss(ids); }).catch((e) => console.warn('[Hyro] secciones', e.message));
 }
 
 /* ---------- Newsletter ---------- */
@@ -495,7 +582,9 @@ function search() {
   };
   function draw() {
     const q = norm(input.value.trim());
-    results = q ? index.filter((r) => norm(r.t + ' ' + r.s).includes(q)).slice(0, 12) : index.filter((r) => r.tag === index[0].tag);
+    // sin las de secciones que el admin ocultó
+    const shown = index.filter((r) => { const el = document.querySelector(r.href); return !el || getComputedStyle(el).display !== 'none'; });
+    results = q ? shown.filter((r) => norm(r.t + ' ' + r.s).includes(q)).slice(0, 12) : shown.filter((r) => r.tag === shown[0]?.tag);
     active = 0;
     if (!results.length) { list.innerHTML = `<li class="sr-empty">${esc(box.dataset.empty!)} «${esc(input.value)}»</li>`; return; }
     list.innerHTML = (q ? '' : `<li class="sr-head">${esc(box.dataset.suggest!)}</li>`) +
@@ -571,3 +660,5 @@ safe('newsletter', newsletter);
 safe('search', search);
 safe('keepPlace', keepPlace);
 safe('lazyPaint', lazyPaint);
+safe('announce', announce);
+safe('sections', sections);

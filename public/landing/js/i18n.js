@@ -5,7 +5,7 @@
   'use strict';
   const EN = {
     'a11y.skip': 'Skip to content', 'a11y.mainnav': 'Main', 'a11y.lang': 'Change language', 'a11y.theme': 'Change theme', 'a11y.menu': 'Menu',
-    'a11y.layout': 'Layout', 'a11y.sections': 'Sections', 'a11y.prev': 'Previous', 'a11y.next': 'Next',
+    'a11y.layout': 'Layout', 'a11y.galtype': 'Graph type', 'a11y.gallist': 'Graphs', 'a11y.sections': 'Sections', 'a11y.prev': 'Previous', 'a11y.next': 'Next',
     'nav.features': 'Features', 'nav.action': 'In action', 'nav.faq': 'FAQ', 'nav.pricing': 'Get it', 'nav.cta': 'Get it',
     'nav.reviews': 'Reviews', 'nav.login': 'Log in', 'nav.signup': 'Sign up', 'nav.account': 'My account',
     'rev.eyebrow': 'Reviews', 'rev.t1': 'What producers', 'rev.t2': 'are saying', 'rev.lead': 'Producers who keep Hyro Visuals open in every session.',
@@ -15,10 +15,12 @@
     'hero.cta': 'Get Hyro Visuals', 'hero.cta2': 'See it in action',
     'hero.p1': '30+ spectrums', 'hero.p2': 'Windows & macOS', 'hero.p3': 'One-time payment', 'hero.p4': 'Lifetime license',
     'hero.video': 'Hyro Visuals graphics reacting to a song',
-    'stage.hint': '3 modes that adapt to how you work', 'stage.grid': 'Grid', 'stage.strip': 'Strip', 'stage.single': 'Individual',
+    'stage.live': 'Live',
+    'gal.eyebrow': 'Graphs', 'gal.t1': '40 ways to', 'gal.t2': 'see your music', 'gal.lead': 'Pick a name to see it up close: every photo is the real graph from the app, with the same song and Hyro’s colors.',
+    'gal.all': 'All', 'gal.meter': 'Metering', 'gal.wave': 'Spectrum & wave', 'gal.gen': 'Generative', 'stage.grid': 'Grid', 'stage.strip': 'Strip', 'stage.single': 'Individual',
     'hf.live': 'Live', 'hf.theme': 'Style', 'hf.brutal': 'Brutalism', 'hf.palettes': '12 palettes',
     'feat.eyebrow': 'Features', 'feat.t1': 'Built for', 'feat.t2': 'producers', 'feat.lead': 'The essentials of Hyro Visuals in four points.',
-    'feat.next': 'Show the next spectrum', 'feat.hint': 'Click to switch',
+    'feat.next': 'Show the next spectrum', 'feat.1.all': 'See all 40 graphs', 'feat.hint': 'Click to switch',
     'feat.1.t': '30+ audio spectrums', 'feat.1.d': 'More than 30 unique spectrums to choose from.',
     'feat.2.tag': 'Readjust windows', 'feat.2.t': 'Fits your screen completely', 'feat.2.d': 'Automatically arranges the apps you have open, on one or several monitors.',
     'feat.3.t': 'Fully customizable', 'feat.3.d': 'Hyro Visuals doesn’t have just one style: it adapts to every producer’s essence.',

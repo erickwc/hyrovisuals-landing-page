@@ -318,7 +318,12 @@ main, .footer, .nav { position: relative; z-index: 1; }
 
 /* Gráficas reales del inicio (app.js · hero): combinaciones que se turnan. Esquinas apenas redondeadas y un borde
    que casi no se nota en ningún tema. Las gráficas van en el tema de la página, con el fondo del programa. */
-.stage { position: relative; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #000; transition: background-color .9s; }
+.stage { position: relative; border: 1px solid var(--line-2); overflow: hidden; background: #000; transition: background-color .9s; }
+/* Detalles de Funciones en el marco: un cuadrito en cada esquina (arriba, aquí; abajo, en la barra .stage-ctl) */
+.stage-frame { position: relative; }
+.stage-frame::before, .stage-frame::after { content: ''; position: absolute; top: -4px; width: 7px; height: 7px; background: var(--bg); border: 1px solid var(--line-3); z-index: 3; }
+.stage-frame::before { left: -4px; }
+.stage-frame::after { right: -4px; }
 .stage[data-vis="light"] { background: var(--vis-light); }
 :root { --vis-light: #f9f6f6; } /* fondo del tema claro del programa */
 /* el alto lo pone app.js según el modo (la franja es más baja); la proporción solo evita el salto mientras carga */
@@ -330,19 +335,28 @@ main, .footer, .nav { position: relative; z-index: 1; }
 /* Al cambiar de combinación: las que se repiten se transforman hacia su nuevo lugar y las demás se disuelven */
 .tile {
   position: absolute; overflow: hidden; background: #000; transform-origin: 0 0; visibility: hidden; opacity: 0; filter: blur(6px);
-  transition: opacity .9s var(--ease), filter .9s var(--ease), transform .9s var(--ease),
-    left .8s var(--ease), top .8s var(--ease), width .8s var(--ease), height .8s var(--ease), border-radius .6s var(--ease), box-shadow .6s;
+  /* el lugar y el tamaño cambian de una vez: solo se anima el transform (app.js · arrange) */
+  transition: opacity .9s var(--ease), filter .9s var(--ease), transform .9s var(--ease), border-radius .6s var(--ease);
 }
-.stage[data-mode="single"] .tile { border-radius: 10px; box-shadow: 0 24px 50px -24px rgba(0, 0, 0, .6); }
+.stage[data-mode="single"] .tile { border-radius: 10px; }
 .stage[data-mode="single"] .tile::after { border: 1px solid rgba(255, 255, 255, .14); border-radius: inherit; }
 .stage[data-mode="single"] .tile[data-theme="light"]::after { border-color: rgba(0, 0, 0, .12); }
 .tile[data-theme="light"] { background: var(--vis-light); }
 .tile.is-on, .tile.is-out { visibility: visible; }
 .tile.is-on { opacity: 1; filter: none; }
 .tile canvas, .tile video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+/* El video de cada combinación: en Cuadrícula se ve tal cual llenando el marco y los recuadros son marcos
+   transparentes encima (sin copiar nada). En Franja e Individual, y mientras las gráficas se acomodan, no se ve y
+   cada recuadro dibuja su pedazo (app.js · heroGrid). */
+.combo-src { position: absolute; inset: 0; z-index: 0; display: block; width: 100%; height: 100%; object-fit: fill; opacity: 0; pointer-events: none; transition: opacity .9s var(--ease); }
+.stage[data-mode="grid"]:not(.is-moving) .combo-src.is-on { opacity: 1; }
+.stage.is-moving .combo-src, .stage.is-still .combo-src { transition: none; }
+.stage[data-mode="grid"]:not(.is-moving) .tile { background: transparent; }
+.stage[data-mode="grid"]:not(.is-moving) .tile canvas { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .combo-src { transition: none; } }
 /* solo hay líneas entre gráficas: el borde de afuera ya lo pone el marco */
-.tile::after { content: ''; position: absolute; inset: 0; border-right: 1px solid rgba(255, 255, 255, .1); border-bottom: 1px solid rgba(255, 255, 255, .1); pointer-events: none; }
-.tile[data-theme="light"]::after { border-color: rgba(0, 0, 0, .1); }
+.tile::after { content: ''; position: absolute; inset: 0; border-right: 1px solid rgba(255, 255, 255, .14); border-bottom: 1px solid rgba(255, 255, 255, .14); pointer-events: none; }
+.tile[data-theme="light"]::after { border-color: rgba(0, 0, 0, .14); }
 .tile.is-end::after { border-right-color: transparent; }
 .tile.is-bottom::after { border-bottom-color: transparent; }
 .tile-name {
@@ -354,15 +368,29 @@ main, .footer, .nav { position: relative; z-index: 1; }
 .tile.is-on:hover .tile-name, .stage[data-mode="single"] .tile.is-on .tile-name { opacity: 1; transform: none; }
 
 /* Control de modos, debajo de las gráficas */
-.stage-bar { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 16px; }
-.stage-hint { margin: 0; font-size: 13px; color: var(--ink-2); text-align: center; }
-.seg { position: relative; display: inline-flex; padding: 4px; border: 1px solid var(--line-2); border-radius: 999px; gap: 2px; background: var(--bg); }
-.seg button { position: relative; z-index: 1; display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 999px; font-size: 14px; color: var(--ink-2); transition: color .25s; }
-.seg button[aria-selected="true"] { color: var(--bg); }
-.seg button:not([aria-selected="true"]):hover { color: var(--ink); }
-.seg-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: 0; border-radius: 999px; background: var(--ink); transition: left .45s var(--ease), width .45s var(--ease); }
-/* En el celular las gráficas van sin nombre: no hay hover y el texto taparía gráficas tan chicas */
-@media (max-width: 640px) { .tile-name { display: none; } .seg button { padding: 0 14px; } }
+/* Barra pegada al marco, como la del programa: «en vivo» a la izquierda y los tres modos a la derecha. Cierra el
+   marco por abajo, con sus cuadritos en las esquinas como en Funciones. */
+.stage-ctl {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 44px; padding: 0 14px;
+  border: 1px solid var(--line-2); border-top: 0; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3);
+}
+.stage-ctl::before, .stage-ctl::after { content: ''; position: absolute; bottom: -4px; width: 7px; height: 7px; background: var(--bg); border: 1px solid var(--line-3); z-index: 3; }
+.stage-ctl::before { left: -4px; }
+.stage-ctl::after { right: -4px; }
+.stage-live { display: inline-flex; align-items: center; gap: 9px; color: var(--ink-2); white-space: nowrap; }
+.stage-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); animation: beat 1.6s ease-out infinite; }
+.stage-modes { display: flex; align-items: center; white-space: nowrap; }
+.stage-modes button { height: 44px; padding: 0 2px; font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--ink-3); transition: color .2s; }
+.stage-modes button + button::before { content: '/'; margin: 0 10px; color: var(--line-3); }
+.stage-modes button:hover, .stage-modes button:focus-visible { color: var(--ink-2); outline: none; }
+.stage-modes button[aria-selected="true"] { color: var(--ink); }
+@media (max-width: 640px) {
+  .tile-name { display: none; }
+  .stage-ctl { gap: 10px; padding: 0 12px; font-size: 10px; letter-spacing: .06em; }
+  .stage-modes button + button::before { margin: 0 7px; }
+}
+@media (max-width: 400px) { .stage-live > span:last-child { display: none; } }
+@media (prefers-reduced-motion: reduce) { .stage-dot { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .tile { transition: opacity .3s; filter: none; } }
 
 /* ---------- Secciones ---------- */
@@ -404,6 +432,18 @@ main, .footer, .nav { position: relative; z-index: 1; }
 
 .demo-spectra { display: block; width: 100%; text-align: left; cursor: pointer; }
 .demo-spectra canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* la tarjeta 01 muestra grabaciones del inicio: mismo fondo que sus recuadros, y la gráfica llenando la tarjeta (sin franjas) */
+.demo-spectra { background: #000; }
+[data-theme="light"] .demo-spectra { background: var(--vis-light); }
+.spec-screen { position: absolute; inset: 0; }
+.spec-screen { overflow: hidden; }
+.spec-video { position: absolute; left: 0; top: 0; display: block; max-width: none; opacity: 0; transition: opacity .3s; }
+.spec-video.is-on { opacity: 1; }
+.spec-screen [hidden] { display: none; }
+.cell-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); transition: color .2s; }
+.cell-link svg { width: 14px; height: 14px; transition: transform .25s var(--ease-out); }
+.cell-link:hover { color: var(--red); }
+.cell-link:hover svg { transform: translateX(3px); }
 .spec-count, .spec-hint { position: absolute; bottom: 10px; font-size: 11px; letter-spacing: .08em; color: var(--ink-2); background: color-mix(in srgb, var(--panel) 75%, transparent); padding: 4px 9px; border-radius: 999px; }
 .spec-count { right: 10px; }
 .spec-count b { color: var(--red); font-weight: 600; }
@@ -1020,3 +1060,60 @@ html.is-search { overflow: hidden; }
 .reviews.is-static .rv-track { animation: none; width: auto; flex-wrap: wrap; justify-content: center; padding: 10px 16px; }
 .rv-stars svg.off { opacity: .22; }
 .rv-empty { max-width: 46ch; margin: 0 auto; text-align: center; font-size: 15px; line-height: 1.55; color: var(--ink-3); }
+
+/* ---------- Gráficas: explorador (gallery() en app.js) ----------
+   Como el selector de gráficas del programa: nombres por tipo a la izquierda y la gráfica en grande a la derecha. */
+.gal-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+.gal-filters button {
+  display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 999px;
+  font-size: 13px; color: var(--ink-2); transition: color .2s, background-color .2s, border-color .2s;
+}
+.gal-filters button small { font-size: 11px; color: var(--ink-3); transition: color .2s; }
+.gal-filters button:hover { color: var(--ink); border-color: var(--line-3); }
+.gal-filters button[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.gal-filters button[aria-selected="true"] small { color: var(--bg); }
+.gx { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: clamp(28px, 4vw, 56px); align-items: start; }
+.gx-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; }
+.gx-list li[hidden] { display: none; }
+.gx-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; border-radius: 6px;
+  font-size: 14px; color: var(--ink-2); text-align: left; transition: color .15s, background-color .15s;
+}
+.gx-item:hover, .gx-item:focus-visible, .gx-item[aria-current="true"] { color: var(--ink); background: var(--line); outline: none; }
+.gx-item:focus-visible { box-shadow: inset 0 0 0 1px var(--line-3); }
+.gx-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--line-3); transition: background-color .15s, transform .15s; }
+.gx-item[aria-current="true"] .gx-dot { background: var(--red); transform: scale(1.35); }
+.gx-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gx-view { position: sticky; top: calc(var(--nav-h) + 40px); margin: 0; }
+.gx-screen { position: relative; aspect-ratio: 8 / 5; overflow: hidden; border: 1px solid var(--line-2); border-radius: 8px; background: #000; }
+[data-theme="light"] .gx-screen { background: var(--vis-light); }
+.gx-img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s var(--ease-out); }
+.gx-img.is-on { opacity: 1; }
+.gx-img:not([src]) { visibility: hidden; }
+.gx-bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--red); }
+.gx-bar.is-run { animation: gx-bar var(--gx-dur, 3.5s) linear forwards; }
+@keyframes gx-bar { to { width: 100%; } }
+.gx-cap { display: grid; gap: 8px; padding-top: 18px; }
+.gx-meta { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.gx-meta b { color: var(--red); font-weight: 500; }
+.gx-name { font-family: var(--f-display); font-weight: 700; font-synthesis: none; font-size: clamp(17px, 1.5vw, 22px); line-height: 1.15; text-transform: uppercase; }
+.gx-desc { margin: 0; color: var(--ink-2); max-width: 48ch; font-size: 14.5px; line-height: 1.5; }
+@media (max-width: 900px) {
+  .gx { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .gx-view { position: static; order: -1; }
+  .gx-cap { padding-top: 14px; }
+  .gx-list {
+    display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity;
+    margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) 4px;
+  }
+  .gx-list::-webkit-scrollbar { display: none; }
+  .gx-list li { flex: none; scroll-snap-align: center; }
+  .gx-item { width: auto; height: 36px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 999px; }
+  .gx-item[aria-current="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+}
+@media (max-width: 640px) {
+  /* en el celular, sin filtros: la fila de nombres ya lleva las 40 */
+  .gx .gal-filters { display: none; }
+  .gx-desc { font-size: 13.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .gx-img { transition: none; } }

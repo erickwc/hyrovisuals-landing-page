@@ -8,12 +8,16 @@ import { LanguagePicker } from "../components/Language";
 import { AccountMenu } from "../components/AccountMenu";
 import { Layers01 } from "../components/animate-ui/icons/hugeicons/layers-01";
 import { ShoppingBag } from "../components/animate-ui/icons/hugeicons/shopping-bag";
+import { UserRound } from "../components/animate-ui/icons/hugeicons/user-round";
 import "../styles/nav.css";
 import "../styles/auth.css";
 import "../styles/account.css";
 
 function tabClass({ isActive }: { isActive: boolean }) {
   return "dash-tab" + (isActive ? " active" : "");
+}
+function barClass({ isActive }: { isActive: boolean }) {
+  return "dash-tabbar__item" + (isActive ? " active" : "");
 }
 
 export function AccountLayout() {
@@ -40,7 +44,7 @@ export function AccountLayout() {
   };
 
   return (
-    <>
+    <div className="cuenta">
       <header className="top">
         <div className="wrap dash-top">
           <Link className="logo" to="/" aria-label={c.nav.home}>
@@ -48,11 +52,9 @@ export function AccountLayout() {
           </Link>
           <nav className="dash-top__links" aria-label={t.navLabel}>
             <NavLink to="/cuenta/biblioteca" className={tabClass}>
-              <Layers01 size={16} />
               {t.library}
             </NavLink>
             <NavLink to="/cuenta/compras" className={tabClass}>
-              <ShoppingBag size={16} />
               {t.purchases}
             </NavLink>
           </nav>
@@ -67,6 +69,22 @@ export function AccountLayout() {
       <main className="dash wrap">
         <Outlet context={context} />
       </main>
-    </>
+
+      {/* en el teléfono: las tres partes de la cuenta abajo, repartidas y siempre a la vista */}
+      <nav className="dash-tabbar" aria-label={t.navLabel}>
+        <NavLink to="/cuenta/biblioteca" className={barClass}>
+          <Layers01 size={20} />
+          <span>{t.library}</span>
+        </NavLink>
+        <NavLink to="/cuenta/compras" className={barClass}>
+          <ShoppingBag size={20} />
+          <span>{t.purchases}</span>
+        </NavLink>
+        <NavLink to="/cuenta" end className={barClass}>
+          <UserRound size={20} />
+          <span>{t.account}</span>
+        </NavLink>
+      </nav>
+    </div>
   );
 }

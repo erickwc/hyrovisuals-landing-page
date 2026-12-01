@@ -9,7 +9,8 @@ const PRODUCT_SLUG = 'hyro-visuals';
 export const LEGAL_VERSION = '2026-11-23';
 
 export type Plan = { id: string; price: number; keys: number };
-export type Review = { name: string | null; avatarUrl: string | null; rating: number; text: string };
+export type Review = { name: string | null; avatarUrl: string | null; rating: number; text: string; instagram: string | null };
+export type Announcement = { id: string; title: string; body: string; badge: string; tone: 'red' | 'dark' | 'light' | 'auto'; endsAt: string | null; countdown: boolean };
 
 /** Respaldo mientras llegan los planes reales (mantenerlos iguales a Supabase). */
 export const FALLBACK_PLANS: Plan[] = [
@@ -41,7 +42,8 @@ export async function fetchPlans(): Promise<Plan[]> {
 
 /** Reseñas publicadas por clientes con compra. */
 export async function fetchReviews(): Promise<Review[]> {
-  const rows = await rest<{ rating: number; comment: string | null; author: string | null; avatar_url: string | null }[]>('rpc/public_reviews', {
+  // ya vienen en el orden que eligió el admin (sort_order) y, después, las más recientes
+  const rows = await rest<{ rating: number; comment: string | null; author: string | null; avatar_url: string | null; instagram: string | null }[]>('rpc/public_reviews', {
     method: 'POST',
     body: '{}',
   });
@@ -52,8 +54,37 @@ export async function fetchReviews(): Promise<Review[]> {
       avatarUrl: r.avatar_url && /^https:\/\//.test(r.avatar_url) ? r.avatar_url : null,
       rating: Math.max(1, Math.min(5, Math.round(Number(r.rating) || 5))),
       text: r.comment!.trim(),
+      instagram: r.instagram && /^[A-Za-z0-9._]{1,30}$/.test(r.instagram) ? r.instagram : null,
     }));
 }
+
+/** Anuncios para la landing publicados en /admin/anuncios (las políticas RLS ya filtran fechas y público). */
+export async function fetchAnnouncements(): Promise<Announcement[]> {
+  type Row = { id: string; title: string; body: string | null; starts_at: string | null; ends_at: string | null; badge?: string | null; tone?: string | null; countdown?: boolean | null };
+  const q = (cols: string) => rest<Row[]>(`announcements?select=${cols}&placement=eq.landing_banner&status=eq.published&order=created_at.desc`);
+  // si la migración 0023 (etiqueta, color, cuenta atrás) aún no está en la base, se leen los campos de siempre
+  const rows = await q('id,title,body,starts_at,ends_at,badge,tone,countdown').catch(() => q('id,title,body,starts_at,ends_at'));
+  const now = new Date().toISOString();
+  return (rows ?? [])
+    .filter((a) => (!a.starts_at || a.starts_at <= now) && (!a.ends_at || a.ends_at >= now))
+    .map((a) => ({
+      id: a.id, title: a.title, body: a.body ?? '', badge: a.badge?.trim() ?? '', tone: a.tone === 'dark' || a.tone === 'light' || a.tone === 'auto' ? a.tone : 'red',
+      endsAt: a.ends_at, countdown: !!a.countdown && !!a.ends_at,
+    }));
+}
+
+/** Secciones que el admin ocultó (ids: graficas, accion, resenas, preguntas, cintas, comprar). */
+export async function fetchHiddenSections(): Promise<string[]> {
+  const rows = await rest<{ value: { hidden?: unknown } }[]>('site_settings?select=value&key=eq.landing');
+  const hidden = rows?.[0]?.value?.hidden;
+  return Array.isArray(hidden) ? hidden.filter((h): h is string => typeof h === 'string' && /^[a-z]+$/.test(h)) : [];
+}
+
+/** Regla CSS que oculta esas secciones y los enlaces del menú y del pie que llevan a ellas. */
+export const hiddenCss = (ids: string[]) =>
+  ids.length
+    ? ids.map((id) => `#${id}, :is(.nav-links, .mobile-menu, .foot-col) a[href="#${id}"]`).join(', ') + ' { display: none !important; }'
+    : '';
 
 /** Perfil del cliente con sesión (su foto) y si es administrador. Va con el token de su sesión: las políticas RLS
  *  solo le dejan leer lo suyo. Si el token venció, Supabase responde 401 y se queda lo guardado. */

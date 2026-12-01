@@ -31,7 +31,9 @@ type RawPurchase = {
   /** null si el cliente eliminó su cuenta (la compra se conserva con buyer_email, migración 0018) */
   user_id: string | null;
   buyer_email: string | null;
-  profiles: { email: string } | null;
+  profiles: ClientInfo | null;
+  /** primera vez que se activó alguna clave de esta compra (null: nunca); ver attachActivations */
+  activated_at?: string | null;
   settlements: { status: string } | null;
   coupon_id: string | null;
   discount_amount: number | null;
@@ -44,18 +46,38 @@ type RawPurchase = {
 const PURCHASE_SELECT =
   "id, created_at, paid_at, amount, fee_amount, net_amount, status, provider, plan_id, settlement_id, user_id, buyer_email, coupon_id, discount_amount, settlements(status), coupons(code)";
 
+export type ClientInfo = { email: string; avatar_url?: string | null; name?: string | null };
+
 // Si el cliente eliminó su cuenta, la compra no tiene usuario: se muestra el correo guardado en la compra.
 async function attachEmails<T extends { user_id: string | null; buyer_email?: string | null }>(
   rows: T[],
-): Promise<(T & { profiles: { email: string } | null })[]> {
+): Promise<(T & { profiles: ClientInfo | null })[]> {
   const ids = Array.from(new Set(rows.map((r) => r.user_id).filter((id): id is string => Boolean(id))));
-  const { data } = ids.length ? await db().from("profiles").select("id, email").in("id", ids) : { data: [] };
-  const byId = new Map((data ?? []).map((p) => [p.id, p.email]));
+  const { data } = ids.length ? await db().from("profiles").select("id, email, avatar_url, name").in("id", ids) : { data: [] };
+  const byId = new Map((data ?? []).map((p) => [p.id, p as ClientInfo & { id: string }]));
   return rows.map((r) => {
-    const email = r.user_id ? byId.get(r.user_id) : undefined;
-    if (email) return { ...r, profiles: { email } };
+    const p = r.user_id ? byId.get(r.user_id) : undefined;
+    if (p?.email) return { ...r, profiles: { email: p.email, avatar_url: p.avatar_url ?? null, name: p.name ?? null } };
     return { ...r, profiles: r.buyer_email ? { email: `${r.buyer_email} (cuenta eliminada)` } : null };
   });
+}
+
+// La política de reembolsos no aplica si el cliente ya activó su producto: para cada compra, la primera vez que
+// se activó alguna de sus claves (aunque después se haya liberado el equipo).
+async function attachActivations<T extends { id: string }>(rows: T[]): Promise<(T & { activated_at: string | null })[]> {
+  const ids = rows.map((r) => r.id);
+  const first = new Map<string, string>();
+  if (ids.length) {
+    const { data } = await db().from("licenses").select("purchase_id, license_activations(activated_at)").in("purchase_id", ids);
+    for (const l of (data ?? []) as { purchase_id: string | null; license_activations: { activated_at: string | null }[] | null }[]) {
+      for (const a of l.license_activations ?? []) {
+        if (!l.purchase_id || !a.activated_at) continue;
+        const cur = first.get(l.purchase_id);
+        if (!cur || a.activated_at < cur) first.set(l.purchase_id, a.activated_at);
+      }
+    }
+  }
+  return rows.map((r) => ({ ...r, activated_at: first.get(r.id) ?? null }));
 }
 
 export type OverviewData = {
@@ -126,7 +148,7 @@ export async function fetchOverview(startDate: string, endExclusive: string): Pr
     .sort((a, b) => a.date.localeCompare(b.date));
 
   const { data: recentRows } = await sb.from("purchases").select(PURCHASE_SELECT).order("created_at", { ascending: false }).limit(50);
-  const recent = await attachEmails((recentRows ?? []) as unknown as Omit<RawPurchase, "profiles">[]);
+  const recent = await attachActivations(await attachEmails((recentRows ?? []) as unknown as Omit<RawPurchase, "profiles">[]));
 
   const byPlanMap = new Map<string, { count: number; gross: number }>();
   for (const p of paid) {
@@ -181,7 +203,7 @@ export async function fetchSales(filters: { startDate?: string; endExclusive?: s
   if (filters.status && filters.status !== "all") query = query.eq("status", filters.status);
   const { data, error } = await query;
   if (error) throw error;
-  let rows = await attachEmails((data ?? []) as unknown as Omit<RawPurchase, "profiles">[]);
+  let rows = await attachActivations(await attachEmails((data ?? []) as unknown as Omit<RawPurchase, "profiles">[]));
   if (filters.search) {
     const needle = filters.search.toLowerCase();
     rows = rows.filter((r) => r.profiles?.email?.toLowerCase().includes(needle) || r.plan_id.toLowerCase().includes(needle) || r.id.toLowerCase().includes(needle));
@@ -581,20 +603,46 @@ export type AllReviewRow = {
   comment: string;
   hidden: boolean;
   created_at: string;
-  profiles: { email: string } | null;
+  /** usuario de Instagram que dejó el cliente (sin @), o null */
+  instagram: string | null;
+  /** orden en la web (1 primero); null = después de las ordenadas, las más recientes primero */
+  sort_order: number | null;
+  profiles: ClientInfo | null;
   product_name: string;
 };
 
 export async function fetchAllReviews(): Promise<AllReviewRow[]> {
   const sb = db();
-  const { data, error } = await sb.from("reviews").select("id, user_id, product_id, rating, comment, hidden, created_at").order("created_at", { ascending: false });
+  const { data, error } = await sb
+    .from("reviews")
+    .select("id, user_id, product_id, rating, comment, hidden, created_at, instagram, sort_order")
+    .order("created_at", { ascending: false });
   if (error) throw error;
-  const withEmails = await attachEmails((data ?? []) as { id: string; user_id: string; product_id: string; rating: number; comment: string; hidden: boolean; created_at: string }[]);
+  const withEmails = await attachEmails(
+    (data ?? []) as { id: string; user_id: string; product_id: string; rating: number; comment: string; hidden: boolean; created_at: string; instagram: string | null; sort_order: number | null }[],
+  );
 
   const { data: products } = await sb.from("products").select("id, name");
   const nameById = new Map((products ?? []).map((p) => [p.id, p.name]));
 
   return withEmails.map((r) => ({ ...r, product_name: nameById.get(r.product_id) ?? "—" }));
+}
+
+/** Orden de las reseñas en la web: la primera de la lista sale primero (las ocultas no cuentan). */
+export async function saveReviewOrder(ids: string[]) {
+  const sb = db();
+  for (let i = 0; i < ids.length; i++) {
+    const { error } = await sb.from("reviews").update({ sort_order: i + 1 }).eq("id", ids[i]);
+    if (error) throw error;
+  }
+  if (ids.length) await logAudit("reorder_reviews", "review", ids[0], { order: ids });
+}
+
+/** Orden en que la web muestra las reseñas visibles: primero las ordenadas a mano, luego las más recientes. */
+export function webReviewOrder<T extends { hidden: boolean; sort_order: number | null; created_at: string }>(rows: T[]): T[] {
+  return rows
+    .filter((r) => !r.hidden)
+    .sort((a, b) => (a.sort_order ?? Infinity) - (b.sort_order ?? Infinity) || b.created_at.localeCompare(a.created_at));
 }
 
 export async function toggleReviewHidden(reviewId: string, hidden: boolean) {
@@ -618,6 +666,10 @@ export type Announcement = {
   product_id: string | null;
   starts_at: string | null;
   ends_at: string | null;
+  badge: string | null;
+  /** roja, negra, blanca o «según el tema» (contraria al tema de la página) */
+  tone: "red" | "dark" | "light" | "auto";
+  countdown: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -635,6 +687,12 @@ export type AnnouncementInput = {
   placement: "landing_banner" | "library";
   startsAt: string | null;
   endsAt: string | null;
+  /** etiqueta de la franja (ej. «-40%») */
+  badge: string;
+  /** roja, negra, blanca o «según el tema» (contraria al tema de la página) */
+  tone: "red" | "dark" | "light" | "auto";
+  /** muestra «Termina en …» hasta endsAt */
+  countdown: boolean;
 };
 
 export async function createAnnouncement(input: AnnouncementInput): Promise<Announcement> {
@@ -651,6 +709,9 @@ export async function createAnnouncement(input: AnnouncementInput): Promise<Anno
       placement: input.placement,
       starts_at: input.startsAt,
       ends_at: input.endsAt,
+      badge: input.badge.trim() || null,
+      tone: input.tone,
+      countdown: input.countdown && !!input.endsAt,
       created_by: userData.user?.id ?? null,
     })
     .select("*")
@@ -671,6 +732,9 @@ export async function updateAnnouncement(id: string, input: AnnouncementInput) {
       placement: input.placement,
       starts_at: input.startsAt,
       ends_at: input.endsAt,
+      badge: input.badge.trim() || null,
+      tone: input.tone,
+      countdown: input.countdown && !!input.endsAt,
     })
     .eq("id", id);
   if (error) throw error;
@@ -682,6 +746,16 @@ export async function setAnnouncementStatus(id: string, status: Announcement["st
   const { error } = await sb.from("announcements").update({ status }).eq("id", id);
   if (error) throw error;
   await logAudit("set_announcement_status", "announcement", id, { status });
+}
+
+/** Borra el anuncio para siempre: deja de verse en la landing y en la biblioteca. */
+export async function deleteAnnouncement(id: string) {
+  const sb = db();
+  const { data, error } = await sb.from("announcements").delete().eq("id", id).select("id, title");
+  if (error) throw error;
+  // RLS no da error cuando no borra nada: si no vuelve la fila, no se borró
+  if (!data?.length) throw new Error("No se pudo eliminar el anuncio");
+  await logAudit("delete_announcement", "announcement", id, { title: data[0].title });
 }
 
 // ---------------------------------------------------------------------------
@@ -935,4 +1009,35 @@ export async function publishVersion(versionId: string): Promise<ProductVersion>
   if (error) throw error;
   await logAudit("publish_version", "product_version", versionId, { version: (data as ProductVersion).version });
   return { ...(data as ProductVersion), installers: [] };
+}
+
+// ---------------------------------------------------------------------------
+// secciones de la web (la landing las oculta al publicarse y al abrirse)
+// ---------------------------------------------------------------------------
+
+/** Secciones de la landing que se pueden ocultar: [id en la página, nombre]. El inicio y el pie siempre se ven. */
+export const LANDING_SECTIONS: [string, string][] = [
+  ["graficas", "Gráficas"],
+  ["accion", "Así funciona"],
+  ["resenas", "Reseñas"],
+  ["preguntas", "Preguntas frecuentes"],
+  ["cintas", "Cintas"],
+  ["comprar", "Compra (licencias y ticket)"],
+];
+
+export async function fetchHiddenSections(): Promise<string[]> {
+  const { data, error } = await db().from("site_settings").select("value").eq("key", "landing").maybeSingle();
+  if (error) throw error;
+  const hidden = (data?.value as { hidden?: unknown } | null)?.hidden;
+  return Array.isArray(hidden) ? hidden.filter((h): h is string => typeof h === "string") : [];
+}
+
+export async function saveHiddenSections(hidden: string[]) {
+  const sb = db();
+  const { data: userData } = await sb.auth.getUser();
+  const { error } = await sb
+    .from("site_settings")
+    .upsert({ key: "landing", value: { hidden }, updated_at: new Date().toISOString(), updated_by: userData.user?.id ?? null });
+  if (error) throw error;
+  await logAudit("landing_sections", "site_settings", "landing", { hidden });
 }

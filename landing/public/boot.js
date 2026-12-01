@@ -11,6 +11,8 @@
     var l = localStorage.getItem('hyro.lang');
     var path = location.pathname;
     if (l === 'en' && (path === '/' || path === '/index.html')) { location.replace('/en/' + location.hash); return; }
+    // el idioma que se está leyendo: el login y las demás páginas de la app abren igual en esta pestaña
+    sessionStorage.setItem('hyro.lang.now', /^\/en(\/|$)/.test(path) ? 'en' : 'es');
     // sesión de Supabase guardada: muestra «Mi cuenta» desde el primer cuadro
     for (var i = 0; i < localStorage.length; i++) {
       var k = localStorage.key(i);

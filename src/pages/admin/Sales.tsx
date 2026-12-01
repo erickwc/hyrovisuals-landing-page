@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { fetchSales, markPurchaseRefunded, type PurchaseStatus, type SaleRow } from "../../lib/admin-data";
 import { SelectField } from "./SelectField";
 import { presetPeriods, formatMoney, formatDate, formatTime, type Period } from "./periods";
-import { Pager, PeriodFilter, PlanCell, STATUS_LABEL, capitalize } from "./shared";
+import { ActivationCell, capitalize, ClientCell, Pager, PeriodFilter, PlanCell, STATUS_LABEL } from "./shared";
 import { Button } from "../../components/Button";
 import { Search01 } from "../../components/animate-ui/icons/hugeicons/search-01";
 import { Download01 } from "../../components/animate-ui/icons/hugeicons/download-01";
@@ -247,6 +247,7 @@ export function Sales() {
                         <th className="is-num">Comisión</th>
                         <th className="is-num">Neto</th>
                         <th>Estado</th>
+                        <th>Activación</th>
                         <th>Corte</th>
                         <th>Fecha</th>
                         <th aria-label="Acciones" />
@@ -259,7 +260,7 @@ export function Sales() {
                             {/* cuenta eliminada: sin enlace, con el correo guardado en la compra */}
                             {row.user_id ? (
                               <Link className="table-link" to={`/admin/clientes/${row.user_id}`}>
-                                {row.profiles?.email ?? row.user_id.slice(0, 8)}
+                                <ClientCell email={row.profiles?.email ?? row.user_id.slice(0, 8)} avatar={row.profiles?.avatar_url} name={row.profiles?.name} />
                               </Link>
                             ) : (
                               <span className="is-muted">{row.profiles?.email ?? "Cuenta eliminada"}</span>
@@ -286,6 +287,9 @@ export function Sales() {
                             <span className="status-pill" data-status={row.status}>
                               {STATUS_LABEL[row.status] ?? row.status}
                             </span>
+                          </td>
+                          <td>
+                            <ActivationCell at={row.activated_at} />
                           </td>
                           <td className={row.settlement_id ? undefined : "is-muted"}>{row.settlement_id ? "Incluida" : "Sin cortar"}</td>
                           <td className="is-muted">

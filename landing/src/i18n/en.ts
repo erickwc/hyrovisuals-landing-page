@@ -9,13 +9,13 @@ const en: Dict = {
   },
   a11y: {
     skip: 'Skip to content', mainnav: 'Main', lang: 'Change language', theme: 'Change theme', menu: 'Menu', search: 'Search',
-    layout: 'Layout', galtype: 'Graph type', gallist: 'Graphs', sections: 'Sections', prev: 'Previous', next: 'Next',
+    layout: 'Layout', galtype: 'Graph type', gallist: 'Graphs', sections: 'Sections', ends: 'Ends in', close: 'Close', prev: 'Previous', next: 'Next',
   },
   nav: {
     features: 'Features', graphs: 'Graphs', action: 'In action', reviews: 'Reviews', faq: 'FAQ', pricing: 'Get it',
     login: 'Log in', signup: 'Sign up', account: 'My account',
   },
-  ticker: ['One-time payment', 'From {price} US$', 'Lifetime access', 'Mac and Windows', 'For producers, DJs and creators', '40 audio graphs'],
+  ticker: ['One-time payment', 'Lifetime access', 'Mac and Windows', 'For producers, DJs and creators', '40 audio graphs'],
   hero: {
     t0: 'It’s not just another visualizer, it’s', t1a: 'The', t1b: 'best', t2: 'in the industry',
     lead: 'Stick with the same visuals as always or pick something that makes a difference. You decide how your music looks.',

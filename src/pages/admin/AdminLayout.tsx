@@ -92,10 +92,13 @@ export function AdminLayout() {
   const [railClosed, setRailClosed] = useState(false);
   const { pathname } = useLocation();
 
+  // las secciones se precargan solo cuando ya se comprobó que es admin: a nadie más se le entrega el código del panel
+  const isAdmin = checked && Boolean(info);
   useEffect(() => {
+    if (!isAdmin) return;
     const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 300));
     idle(preloadSections);
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     setMenuOpen(false);

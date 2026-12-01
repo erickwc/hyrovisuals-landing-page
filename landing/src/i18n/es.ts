@@ -7,13 +7,13 @@ const es = {
   },
   a11y: {
     skip: 'Saltar al contenido', mainnav: 'Principal', lang: 'Cambiar idioma', theme: 'Cambiar tema', menu: 'Menú', search: 'Buscar',
-    layout: 'Distribución', galtype: 'Tipo de gráfica', gallist: 'Gráficas', sections: 'Secciones', prev: 'Anterior', next: 'Siguiente',
+    layout: 'Distribución', galtype: 'Tipo de gráfica', gallist: 'Gráficas', sections: 'Secciones', ends: 'Termina en', close: 'Cerrar', prev: 'Anterior', next: 'Siguiente',
   },
   nav: {
     features: 'Funciones', graphs: 'Gráficas', action: 'En acción', reviews: 'Reseñas', faq: 'Preguntas', pricing: 'Adquirir',
     login: 'Iniciar sesión', signup: 'Crear cuenta', account: 'Mi cuenta',
   },
-  ticker: ['Pago único', 'Desde {price} US$', 'Acceso de por vida', 'Windows y Mac', 'Para productores, DJs y creadores', '40 gráficas de audio'],
+  ticker: ['Pago único', 'Acceso de por vida', 'Windows y Mac', 'Para productores, DJs y creadores', '40 gráficas de audio'],
   hero: {
     t0: 'No es otro visuals, es', t1a: 'El', t1b: 'mejor', t2: 'de la industria',
     lead: 'Quédate con los mismos visuales de siempre o elige algo que marque la diferencia. Tú decides cómo se ve tu música.',

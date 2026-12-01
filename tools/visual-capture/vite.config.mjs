@@ -56,6 +56,28 @@ const saveFrames = {
   },
 };
 
+/* Fotos de la galería de la landing (stills() en capture.ts): public/landing/gallery/<nombre>-<tema>.webp */
+const gallery = resolve(web, "public/landing/gallery");
+const saveStills = {
+  name: "save-stills",
+  configureServer(server) {
+    server.middlewares.use("/still", (req, res) => {
+      const name = new URL(req.url, "http://local").searchParams.get("name") ?? "";
+      if (req.method !== "POST" || !/^[a-z0-9-]+-(dark|light)\.webp$/.test(name)) {
+        res.statusCode = 400;
+        return res.end("nombre inválido");
+      }
+      const chunks = [];
+      req.on("data", (chunk) => chunks.push(chunk));
+      req.on("end", () => {
+        mkdirSync(gallery, { recursive: true });
+        writeFileSync(resolve(gallery, name), Buffer.concat(chunks));
+        res.end("ok");
+      });
+    });
+  },
+};
+
 export default defineConfig({
   root: here,
   publicDir: false,
@@ -64,5 +86,5 @@ export default defineConfig({
   resolve: { alias: { "@hyro": program, "@player": player } },
   optimizeDeps: { noDiscovery: true, include: [] },
   server: { port: 5190, strictPort: true, fs: { allow: [here, program, player] } },
-  plugins: [saveRecordings, saveFrames],
+  plugins: [saveRecordings, saveFrames, saveStills],
 });

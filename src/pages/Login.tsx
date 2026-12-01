@@ -4,6 +4,7 @@ import { usePrefs } from "../lib/prefs";
 import { supabase } from "../lib/supabase";
 import { Button } from "../components/Button";
 import { ViewIcon, ViewOffIcon } from "../components/HugeIcons";
+import { CaptchaBox, useCaptcha } from "../components/Captcha";
 import { AuthLayout } from "./AuthLayout";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -28,6 +29,7 @@ export function Login() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("idle");
+  const captcha = useCaptcha();
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -49,10 +51,25 @@ export function Login() {
 
     setStatus("submitting");
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email: trimmedEmail, password });
+      const captchaToken = await captcha.token();
+      if (captchaToken === null) {
+        setStatus("idle");
+        setFormError(c.auth.captcha);
+        return;
+      }
+      const { data, error } = await supabase.auth.signInWithPassword({ email: trimmedEmail, password, options: { captchaToken } });
+      captcha.reset();
       if (error) {
         setStatus("idle");
-        setFormError(/invalid/i.test(error.message) ? t.errors.invalidCredentials : t.errors.generic);
+        setFormError(
+          /captcha/i.test(error.message)
+            ? c.auth.captcha
+            : /invalid/i.test(error.message)
+              ? t.errors.invalidCredentials
+              : /rate limit|too many/i.test(error.message)
+                ? c.auth.tooManyAttempts
+                : t.errors.generic,
+        );
         return;
       }
       setStatus("success");
@@ -113,11 +130,7 @@ export function Login() {
           {fieldErrors.password && <p className="field__error">{fieldErrors.password}</p>}
         </div>
 
-        <div className="auth__row">
-          <Link className="auth__forgot" to="/recuperar-contrasena">
-            {t.forgot}
-          </Link>
-        </div>
+        <CaptchaBox captcha={captcha} />
 
         {/* al entrar no se muestra aviso: el botón sigue cargando hasta que abre la cuenta */}
         <Button type="submit" className="auth__submit" loading={status !== "idle"}>
@@ -129,8 +142,14 @@ export function Login() {
         </p>
       </form>
 
+      {/* los enlaces secundarios, juntos al pie: crear cuenta y, debajo, recuperar la contraseña */}
       <p className="auth__foot">
         {t.noAccount} <Link to="/register">{t.signupLink}</Link>
+      </p>
+      <p className="auth__foot auth__foot--next">
+        <Link className="auth__forgot" to="/recuperar-contrasena">
+          {t.forgot}
+        </Link>
       </p>
     </AuthLayout>
   );

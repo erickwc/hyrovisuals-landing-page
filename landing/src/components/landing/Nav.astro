@@ -1,10 +1,10 @@
 ---
 import Icon from '../Icon.astro';
 import { useDict, type Lang } from '../../i18n';
-interface Props { lang: Lang; from: number }
-const { lang, from } = Astro.props;
-// «Desde {price} US$»: el plan más barato al compilar (landing.ts lo actualiza si cambió en el panel)
-const money = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+import type { Announcement } from '../../lib/supabase-rest';
+import { richHtml } from '../../lib/rich';
+interface Props { lang: Lang; announcements?: Announcement[] }
+const { lang, announcements = [] } = Astro.props;
 const d = useDict(lang);
 // el interruptor de idioma lleva siempre al otro
 const other = lang === 'es' ? { code: 'en', href: '/en/', name: 'English' } : { code: 'es', href: '/', name: 'Español' };
@@ -14,12 +14,21 @@ const links = [
 ---
 <a class="skip" href="#main">{d.a11y.skip}</a>
 <header class="nav" id="nav">
+  <!-- anuncios de /admin/anuncios (ubicación «Landing»): franjas rojas sobre la cinta que se quedan arriba al bajar.
+       No se pueden cerrar: siguen ahí hasta que el panel los retira o termina su fecha. landing.ts los refresca y mide
+       su alto en --ann-h -->
+  <div class="announce" id="announce" role="status" hidden={!announcements.length} data-ends={d.a11y.ends}>
+    {announcements.map((a) => (
+      <p class="announce-item" data-id={a.id} data-tone={a.tone}>
+        {a.badge && <span class="announce-badge">{a.badge}</span>}
+        <span class="announce-text"><b>{a.title}</b>{a.body && <span set:html={richHtml(a.body)} />}</span>
+        {a.countdown && <span class="announce-count" data-ends={a.endsAt}>{d.a11y.ends}</span>}
+      </p>
+    ))}
+  </div>
   <div class="ticker" aria-hidden="true">
     <div class="ticker-track">
-      {[0, 1, 2].map(() => d.ticker.map((t) => {
-        const [a, b] = t.split('{price}');
-        return <span>{b === undefined ? t : <>{a}<span class="js-from">{money(from)}</span>{b}</>}</span>;
-      }))}
+      {[0, 1, 2].map(() => d.ticker.map((t) => <span>{t}</span>))}
     </div>
   </div>
   <div class="wrap nav-inner">
@@ -50,3 +59,7 @@ const links = [
     </div>
   </div>
 </header>
+<script is:inline>
+  // alto de los anuncios antes de pintar, para que el título no salte cuando carga landing.ts
+  (function () { var a = document.getElementById('announce'); document.documentElement.style.setProperty('--ann-h', (a && !a.hidden ? a.offsetHeight : 0) + 'px'); })();
+</script>

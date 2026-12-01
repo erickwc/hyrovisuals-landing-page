@@ -15,6 +15,7 @@ import { Check } from "../components/animate-ui/icons/hugeicons/check";
 import { Cancel01 } from "../components/animate-ui/icons/hugeicons/cancel-01";
 import { PencilEdit02 } from "../components/animate-ui/icons/hugeicons/pencil-edit-02";
 import { Modal } from "../components/Modal";
+import { CaptchaBox, useCaptcha } from "../components/Captcha";
 
 const AVATAR_TYPES = ["image/jpeg", "image/png"];
 const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
@@ -146,15 +147,25 @@ export function AccountSettings() {
   };
 
   // envía el código de recuperación al correo y sigue en la página de restablecer, ya en el paso del código
+  const captcha = useCaptcha();
   const onChangePassword = async () => {
     if (codeStatus === "sending") return;
     setCodeError(null);
     setCodeStatus("sending");
     try {
-      const { error } = await supabase!.auth.resetPasswordForEmail(email);
+      const captchaToken = await captcha.token();
+      if (captchaToken === null) {
+        setCodeStatus("idle");
+        setCodeError(c.auth.captcha);
+        return;
+      }
+      const { error } = await supabase!.auth.resetPasswordForEmail(email, { captchaToken });
+      captcha.reset();
       if (error) {
         setCodeStatus("idle");
-        setCodeError(/rate limit|too many/i.test(error.message) ? t.errors.rateLimited : t.errors.generic);
+        setCodeError(
+          /captcha/i.test(error.message) ? c.auth.captcha : /rate limit|too many/i.test(error.message) ? t.errors.rateLimited : t.errors.generic,
+        );
         return;
       }
       navigate("/recuperar-contrasena", { state: { email, codeSent: true } });
@@ -340,6 +351,7 @@ export function AccountSettings() {
               <h3 className="acct-row__title">{t.passwordTitle}</h3>
               <p className="acct-board__hint">{t.passwordDesc}</p>
               {codeError && <p className="field__error" role="alert">{codeError}</p>}
+              <CaptchaBox captcha={captcha} />
             </div>
             <Button variant="soft" size="sm" onClick={onChangePassword} loading={codeStatus === "sending"}>
               {codeStatus !== "sending" && <LockKeyhole size={15} aria-hidden="true" />}

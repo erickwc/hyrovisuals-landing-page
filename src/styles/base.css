@@ -10,6 +10,7 @@
   --btn-text: #0a0a0a;
   --red: #ff2a3d;
   --red-soft: rgba(255, 42, 61, 0.13);
+  /* las tarjetas de la landing (relleno, sin borde) */
   --card: #121212;
   --card-2: #191919;
   color-scheme: dark;
@@ -639,4 +640,13 @@ input[type="range"]::-moz-range-thumb {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* la casilla anti-bots (Cloudflare Turnstile, components/Captcha.tsx): casi siempre invisible; cuando Turnstile duda,
+   aparece a lo ancho del formulario */
+.captcha {
+  width: 100%;
+}
+.captcha:has(iframe) {
+  margin-block: 4px;
 }
