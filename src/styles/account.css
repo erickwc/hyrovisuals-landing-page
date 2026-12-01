@@ -642,6 +642,9 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+.lib-review__instagram {
+  color: var(--text);
+}
 .lib-review__rating {
   flex: none;
   display: inline-flex;
@@ -1474,6 +1477,12 @@ html:has(.receipt-viewer[open]) { overflow: hidden; }
   .lib-install__buttons .btn {
     flex: 1 1 200px;
     min-width: 0;
+  }
+  .lib-review__heading + :is(.lib-review__comment, .lib-review__instagram) {
+    margin-block-start: 10px;
+  }
+  .lib-review__comment + .lib-review__instagram {
+    margin-block-start: -4px;
   }
   .dash-tabbar {
     position: fixed;
