@@ -418,6 +418,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.dash :is(.lib-install, .lib-activation, .lib-review) {
+  padding: 20px var(--product-pad);
+}
 .dash .lib-install,
 .dash .lib-activation {
   display: flex;
@@ -425,7 +428,6 @@
   align-items: stretch;
   gap: 14px;
   min-width: 0;
-  padding: 20px var(--product-pad);
 }
 .lib-product__identity {
   display: flex;
@@ -598,7 +600,6 @@
   color: var(--red);
   font-size: 13px;
 }
-.lib-review,
 .lib-news {
   padding-inline: var(--product-pad);
 }
@@ -607,7 +608,6 @@
   justify-items: start;
   gap: 8px;
   width: 100%;
-  padding-block: 18px;
   text-align: start;
   transition: background-color 0.2s;
 }
@@ -1474,9 +1474,6 @@ html:has(.receipt-viewer[open]) { overflow: hidden; }
   .lib-install__buttons .btn {
     flex: 1 1 200px;
     min-width: 0;
-  }
-  .lib-review {
-    padding-block: 10px;
   }
   .dash-tabbar {
     position: fixed;
