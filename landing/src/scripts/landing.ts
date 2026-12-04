@@ -486,23 +486,67 @@ function reviews() {
   };
   const refresh = () => fetchReviews().then(paint).catch((e) => console.warn('[Hyro] reseñas', e.message));
   void refresh();
+  const loadEditor = async (userId: string) => {
+    const editor = await import('./review-editor');
+    return { open: editor.openReviewEditor, prepared: await editor.prepareReviewEditor(userId) };
+  };
+  let preload: { userId: string; expiresAt: number; promise: ReturnType<typeof loadEditor> } | null = null;
+  const prepare = (userId: string) => {
+    if (preload?.userId === userId && preload.expiresAt > Date.now()) return preload.promise;
+    const promise = loadEditor(userId);
+    preload = { userId, expiresAt: Date.now() + 30_000, promise };
+    void promise.then(({ prepared }) => {
+      if (typeof prepared === 'string' && preload?.promise === promise) preload = null;
+    }, () => {
+      if (preload?.promise === promise) preload = null;
+    });
+    return promise;
+  };
+  const warmEditor = () => {
+    const session = storedSession();
+    if (session && !cta?.hasAttribute('aria-busy') && cta?.getAttribute('aria-expanded') !== 'true') void prepare(session.userId);
+  };
+  if (cta) {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      warmEditor();
+    }, { rootMargin: '600px' });
+    observer.observe(cta);
+    cta.addEventListener('pointerenter', warmEditor);
+  }
+  let feedbackTimer: number | undefined;
+  const feedback = (key?: 'opening' | 'ineligible' | 'openError' | 'saved' | 'deleted') => {
+    if (!ctaStatus) return;
+    window.clearTimeout(feedbackTimer);
+    ctaStatus.textContent = key ? useDict(lang()).rev[key] : '';
+    if (key === 'saved' || key === 'deleted') {
+      feedbackTimer = window.setTimeout(() => { ctaStatus.textContent = ''; }, 4000);
+    }
+  };
   cta?.addEventListener('click', async (event) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !storedSession()) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const session = storedSession();
+    if (!session) return;
     event.preventDefault();
     if (cta.hasAttribute('aria-busy') || cta.getAttribute('aria-expanded') === 'true') return;
-    const feedback = (key: 'ineligible' | 'openError' | 'saved' | 'deleted') => {
-      if (ctaStatus) ctaStatus.textContent = useDict(lang()).rev[key];
-    };
-    if (ctaStatus) ctaStatus.textContent = '';
     cta.setAttribute('aria-busy', 'true');
+    feedback('opening');
     try {
-      const { openReviewEditor } = await import('./review-editor');
-      const result = await openReviewEditor(cta, (review) => {
-        feedback(review ? 'saved' : 'deleted');
-        void refresh();
-      });
-      if (result === 'signed-out') location.assign(cta.href);
-      if (result === 'ineligible') feedback('ineligible');
+      const pending = prepare(session.userId);
+      if (preload?.promise === pending) preload = null;
+      const { open, prepared } = await pending;
+      feedback();
+      if (storedSession()?.userId !== session.userId || prepared === 'signed-out') {
+        location.assign(cta.href);
+      } else if (prepared === 'ineligible') {
+        feedback('ineligible');
+      } else {
+        open(cta, prepared, (review) => {
+          feedback(review ? 'saved' : 'deleted');
+          void refresh();
+        });
+      }
     } catch (error) {
       console.warn('[Hyro] formulario de reseña', error);
       feedback('openError');

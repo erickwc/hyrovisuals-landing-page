@@ -97,6 +97,7 @@ const en: Dict = {
     empty: 'No reviews yet. Customers can leave theirs from their library.', error: 'We couldn’t load the reviews.',
     ctaT: 'Already using it?', ctaD: 'Share your experience with Hyro Visuals with other producers.', cta: 'Leave a review',
     ineligible: 'You need a verified purchase and an active license to leave a review.',
+    opening: 'Opening the review form…',
     openError: 'The review form could not open. Please try again.',
     saved: 'Your review was saved.', deleted: 'Your review was deleted.',
   },

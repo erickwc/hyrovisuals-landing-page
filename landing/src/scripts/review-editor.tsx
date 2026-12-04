@@ -45,25 +45,29 @@ function LandingEditor({ trigger, productId, initialReview, onChange }: {
 let editor: ReturnType<typeof createRoot> | undefined;
 let openCount = 0;
 
-export async function openReviewEditor(trigger: HTMLAnchorElement, onChange: (review: Review | null) => void) {
+export async function prepareReviewEditor(expectedUserId: string) {
   if (!supabase) throw new Error("Supabase is not configured");
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError || !session) return "signed-out";
+  if (sessionError || session?.user.id !== expectedUserId) return "signed-out" as const;
 
   const userId = session.user.id;
-  const { data: license, error: licenseError } = await supabase.from("licenses")
-    .select("product_id, products!inner(slug)").eq("user_id", userId)
-    .eq("status", "active").eq("products.slug", "hyro-visuals").limit(1).maybeSingle();
+  const [{ data: license, error: licenseError }, { data: purchase, error: purchaseError }] = await Promise.all([
+    supabase.from("licenses").select("product_id, products!inner(slug)").eq("user_id", userId)
+      .eq("status", "active").eq("products.slug", "hyro-visuals").limit(1).maybeSingle(),
+    supabase.from("purchases").select("id, products!inner(slug)").eq("user_id", userId)
+      .eq("status", "paid").eq("products.slug", "hyro-visuals").limit(1).maybeSingle(),
+  ]);
   if (licenseError) throw licenseError;
-  if (!license) return "ineligible";
-
-  const productId = license.product_id;
-  const { data: purchase, error: purchaseError } = await supabase.from("purchases")
-    .select("id").eq("user_id", userId).eq("product_id", productId).eq("status", "paid").limit(1).maybeSingle();
   if (purchaseError) throw purchaseError;
-  if (!purchase) return "ineligible";
+  if (!license || !purchase) return "ineligible" as const;
+  return { productId: license.product_id, review: await fetchReview(license.product_id) };
+}
 
-  const review = await fetchReview(productId);
+export function openReviewEditor(
+  trigger: HTMLAnchorElement,
+  { productId, review }: { productId: string; review: Review | null },
+  onChange: (review: Review | null) => void,
+) {
   if (!editor) {
     const host = document.createElement("div");
     host.className = "landing-review";
@@ -72,5 +76,4 @@ export async function openReviewEditor(trigger: HTMLAnchorElement, onChange: (re
   }
   trigger.setAttribute("aria-expanded", "true");
   editor.render(<LandingEditor key={++openCount} trigger={trigger} productId={productId} initialReview={review} onChange={onChange} />);
-  return "opened";
 }

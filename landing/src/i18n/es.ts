@@ -103,6 +103,7 @@ const es = {
     empty: 'Todavía no hay reseñas. Los clientes pueden dejar la suya desde su biblioteca.', error: 'No pudimos cargar las reseñas.',
     ctaT: '¿Ya lo usas?', ctaD: 'Comparte tu experiencia con Hyro Visuals con otros productores.', cta: 'Dejar mi reseña',
     ineligible: 'Necesitas una compra verificada y una licencia activa para dejar tu reseña.',
+    opening: 'Abriendo el formulario…',
     openError: 'No se pudo abrir el formulario. Inténtalo de nuevo.',
     saved: 'Guardamos tu reseña.', deleted: 'Eliminamos tu reseña.',
   },
