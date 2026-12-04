@@ -19,10 +19,10 @@ const links = [
        su alto en --ann-h -->
   <div class="announce" id="announce" role="status" hidden={!announcements.length} data-ends={d.a11y.ends}>
     {announcements.map((a) => (
-      <p class="announce-item" data-id={a.id} data-tone={a.tone}>
+      <p class="announce-item" data-id={a.id} data-tone={a.tone} data-sticky={String(a.sticky)}>
         {a.badge && <span class="announce-badge">{a.badge}</span>}
         <span class="announce-text"><b>{a.title}</b>{a.body && <span set:html={richHtml(a.body)} />}</span>
-        {a.countdown && <span class="announce-count" data-ends={a.endsAt}>{d.a11y.ends}</span>}
+        {a.countdown && <span class="announce-count" role="timer" aria-live="off" data-ends={a.endsAt}><span>{d.a11y.ends}</span> <b></b></span>}
       </p>
     ))}
   </div>

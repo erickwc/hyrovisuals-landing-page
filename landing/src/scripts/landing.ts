@@ -567,31 +567,62 @@ function reviews() {
 function announce() {
   const box = $('#announce')!;
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-  // los anuncios no se cierran: se ven hasta que el panel los retira o vence su fecha
-  const tidy = () => { box.hidden = !$('.announce-item', box); };
-  // alto de las franjas en --ann-h: el título y los saltos a cada sección lo dejan libre
-  const measure = () => root.style.setProperty('--ann-h', `${box.hidden ? 0 : box.offsetHeight}px`);
-  new ResizeObserver(measure).observe(box);
-  const paint = (list: Announcement[]) => {
-    box.innerHTML = list.map((a) => `<p class="announce-item" data-id="${esc(a.id)}" data-tone="${a.tone}">${a.badge ? `<span class="announce-badge">${esc(a.badge)}</span>` : ''}<span class="announce-text"><b>${esc(a.title)}</b>${a.body ? `<span>${richHtml(a.body)}</span>` : ''}</span>${a.countdown ? `<span class="announce-count" data-ends="${esc(a.endsAt!)}"></span>` : ''}</p>`).join('');
-    tidy();
-    tick();
+  const items = () => $$<HTMLElement>('.announce-item', box);
+  // El inicio reserva la altura total. Los saltos entre secciones reservan solo las franjas fijas.
+  const measure = () => {
+    let total = 0, fixed = 0;
+    for (const item of items()) {
+      const height = item.offsetHeight;
+      total += height;
+      if (item.dataset.sticky !== 'false') fixed += height;
+    }
+    root.style.setProperty('--ann-h', `${total}px`);
+    root.style.setProperty('--fixed-ann-h', `${fixed}px`);
   };
-  // cuenta atrás «Termina en 1 D 11 H» (minutos en el último día); al llegar a cero el anuncio se quita
+  const observer = new ResizeObserver(measure);
+  const watchItems = () => {
+    observer.disconnect();
+    observer.observe(box);
+    items().forEach((item) => observer.observe(item));
+    measure();
+  };
+  const paint = (list: Announcement[]) => {
+    box.innerHTML = list.map((a) => `<p class="announce-item" data-id="${esc(a.id)}" data-tone="${a.tone}" data-sticky="${a.sticky}">${a.badge ? `<span class="announce-badge">${esc(a.badge)}</span>` : ''}<span class="announce-text"><b>${esc(a.title)}</b>${a.body ? `<span>${richHtml(a.body)}</span>` : ''}</span>${a.countdown ? `<span class="announce-count" role="timer" aria-live="off" data-ends="${esc(a.endsAt!)}"><span></span> <b></b></span>` : ''}</p>`).join('');
+    tick();
+    watchItems();
+  };
+  const pad = (value: number) => String(value).padStart(2, '0');
   const tick = () => {
+    const now = Date.now();
+    const label = useDict(lang()).a11y.ends;
+    let expired = false;
     $$<HTMLElement>('.announce-count', box).forEach((c) => {
-      const left = Date.parse(c.dataset.ends!) - Date.now();
-      if (!(left > 0)) { c.closest('.announce-item')?.remove(); return; }
-      const m = Math.floor(left / 60000), dd = Math.floor(m / 1440), hh = Math.floor((m % 1440) / 60), mm = m % 60;
-      const parts = dd ? [`${dd} D`, `${hh} H`] : hh ? [`${hh} H`, `${mm} M`] : [`${Math.max(mm, 1)} M`];
-      c.innerHTML = `${esc(box.dataset.ends!)} <b>${parts.join(' ')}</b>`;
+      const left = Date.parse(c.dataset.ends!) - now;
+      if (!(left > 0)) {
+        const item = c.closest('.announce-item');
+        if (item) {
+          observer.unobserve(item);
+          item.remove();
+          expired = true;
+        }
+        return;
+      }
+      const seconds = Math.ceil(left / 1000);
+      const days = Math.floor(seconds / 86400);
+      const hours = Math.floor(seconds / 3600) % 24;
+      const minutes = Math.floor(seconds / 60) % 60;
+      const value = `${days ? `${days} D ` : ''}${days || hours ? `${pad(hours)} H ` : ''}${pad(minutes)} M ${pad(seconds % 60)} S`;
+      const prefix = c.querySelector('span')!, time = c.querySelector('b')!;
+      if (prefix.textContent !== label) prefix.textContent = label;
+      if (time.textContent !== value) time.textContent = value;
     });
     box.hidden = !$('.announce-item', box);
+    if (expired) measure();
   };
-  setInterval(tick, 30000);
-  tidy();
+  setInterval(tick, 1000);
+  document.addEventListener('lang:change', tick);
   tick();
-  measure();
+  watchItems();
   fetchAnnouncements().then(paint).catch((e) => console.warn('[Hyro] anuncios', e.message));
 }
 

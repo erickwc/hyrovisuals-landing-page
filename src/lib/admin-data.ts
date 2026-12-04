@@ -691,6 +691,7 @@ export type Announcement = {
   /** roja, negra, blanca o «según el tema» (contraria al tema de la página) */
   tone: "red" | "dark" | "light" | "auto";
   countdown: boolean;
+  sticky: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -714,6 +715,7 @@ export type AnnouncementInput = {
   tone: "red" | "dark" | "light" | "auto";
   /** muestra «Termina en …» hasta endsAt */
   countdown: boolean;
+  sticky: boolean;
 };
 
 export async function createAnnouncement(input: AnnouncementInput): Promise<Announcement> {
@@ -733,6 +735,7 @@ export async function createAnnouncement(input: AnnouncementInput): Promise<Anno
       badge: input.badge.trim() || null,
       tone: input.tone,
       countdown: input.countdown && !!input.endsAt,
+      sticky: input.sticky,
       created_by: userData.user?.id ?? null,
     })
     .select("*")
@@ -756,6 +759,7 @@ export async function updateAnnouncement(id: string, input: AnnouncementInput) {
       badge: input.badge.trim() || null,
       tone: input.tone,
       countdown: input.countdown && !!input.endsAt,
+      sticky: input.sticky,
     })
     .eq("id", id);
   if (error) throw error;

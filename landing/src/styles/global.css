@@ -35,6 +35,7 @@
   --tick-h: 30px;
   --nav-h: 60px;
   --ann-h: 0px; /* alto de los anuncios de arriba (lo mide landing.ts) */
+  --fixed-ann-h: var(--ann-h);
   --head-h: calc(var(--ann-h) + var(--tick-h) + var(--nav-h));
   --ease-out: cubic-bezier(.2, .8, .2, 1);
   --f-display: 'Monument Extended', 'Arial Black', 'Helvetica Neue', system-ui, sans-serif;
@@ -79,7 +80,7 @@ input { font: inherit; color: inherit; }
 h1, h2, h3, h4, h5, h6, p { margin: 0; }
 ::selection { background: var(--red); color: var(--on-red); }
 :focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
-section, #funciones { scroll-margin-top: calc(var(--ann-h) + var(--nav-h)); }
+section, #funciones { scroll-margin-top: calc(var(--fixed-ann-h) + var(--nav-h)); }
 .mono { font-family: var(--f-body); font-weight: 500; }
 .sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .i { width: 18px; height: 18px; flex: none; }
@@ -130,6 +131,7 @@ main { overflow-x: clip; }
    que mide la cinta y los anuncios bajan lo mismo, tapándola: se quedan pegados arriba */
 .announce { position: relative; z-index: 1; background: var(--red); color: var(--on-red); }
 .nav.is-scrolled:not(.is-open) .announce { transform: translateY(var(--tick-h)); }
+.nav.is-scrolled .announce-item[data-sticky="false"] { position: absolute; inset-inline: 0; visibility: hidden; }
 /* cada franja va alineada con la barra de abajo (el logo a la izquierda, los iconos a la derecha): la etiqueta, el
    título con su texto debajo (los dos a la izquierda, en la misma línea de inicio) y la cuenta atrás al final.
    Todo centrado en vertical. No hay botón para cerrar: el anuncio dura lo que diga el panel. */
@@ -144,7 +146,7 @@ main { overflow-x: clip; }
 .announce-badge { grid-column: 1; padding: 4px 12px; border-radius: 999px; background: var(--on-red); color: var(--red); font: 700 15px/1.1 var(--f-display); letter-spacing: .02em; text-transform: uppercase; }
 .announce-item:not([data-tone="red"]) .announce-badge { background: var(--red); color: var(--on-red); }
 /* cuenta atrás hasta la fecha de fin */
-.announce-count { grid-column: 3; justify-self: end; padding: 4px 12px; border: 1px solid currentColor; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.announce-count { grid-column: 3; justify-self: end; padding: 4px 12px; border: 1px solid currentColor; border-radius: 999px; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .announce-count b { font-weight: 700; }
 .announce-item:not([data-tone="red"]) .announce-count b { color: var(--red); }
 .announce-text { grid-column: 2; display: grid; gap: 2px; max-width: 900px; text-align: left; }
@@ -154,12 +156,13 @@ main { overflow-x: clip; }
 .announce-text span { font-size: 13px; line-height: 1.4; opacity: .86; }
 /* las partes en negrita que se marcan en el panel */
 .announce-text strong { font-weight: 700; }
-/* teléfono: la cuenta atrás baja a su propia línea, alineada con el texto (no con la etiqueta) */
+/* En móvil el texto ocupa todo el ancho, con la etiqueta y el contador debajo. */
 @media (max-width: 640px) {
-  .announce-item { grid-template-columns: auto minmax(0, 1fr); }
-  /* la etiqueta a la altura del título (no a mitad del párrafo, que aquí ocupa varias líneas) */
-  .announce-badge { font-size: 13px; align-self: start; margin-top: -3px; }
-  .announce-count { grid-column: 2; justify-self: start; }
+  .announce-item { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; }
+  .announce-text { grid-area: 1 / 1 / 2 / -1; }
+  .announce-badge { grid-row: 2; justify-self: start; font-size: 13px; }
+  .announce-count { grid-area: 2 / 2; justify-self: start; max-width: 100%; white-space: normal; }
+  .announce-count b { white-space: nowrap; }
   .announce-item:not(:has(.announce-badge)) .announce-count { grid-column: 1 / -1; }
 }
 .ticker { height: var(--tick-h); overflow: hidden; background: var(--red); color: var(--on-red); display: flex; align-items: center; }
@@ -1061,6 +1064,7 @@ html.is-search { overflow: hidden; }
   .menu-btn { display: inline-grid; }
   .mobile-menu { display: none; position: absolute; top: var(--head-h); left: 0; right: 0; background: var(--bg); border-bottom: 1px solid var(--line-2); }
   .nav.is-open .mobile-menu { display: block; }
+  .nav.is-scrolled .mobile-menu { top: calc(var(--fixed-ann-h) + var(--tick-h) + var(--nav-h)); }
   .mobile-menu .wrap { padding: 8px 0 24px; }
   .mobile-menu .wrap > a {
     display: grid; grid-template-columns: 40px 1fr auto; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--line);

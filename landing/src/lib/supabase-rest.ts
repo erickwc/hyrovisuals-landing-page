@@ -10,7 +10,7 @@ export const LEGAL_VERSION = '2026-11-23';
 
 export type Plan = { id: string; price: number; keys: number };
 export type Review = { name: string | null; avatarUrl: string | null; rating: number; text: string; instagram: string | null };
-export type Announcement = { id: string; title: string; body: string; badge: string; tone: 'red' | 'dark' | 'light' | 'auto'; endsAt: string | null; countdown: boolean };
+export type Announcement = { id: string; title: string; body: string; badge: string; tone: 'red' | 'dark' | 'light' | 'auto'; endsAt: string | null; countdown: boolean; sticky: boolean };
 
 /** Respaldo mientras llegan los planes reales (mantenerlos iguales a Supabase). */
 export const FALLBACK_PLANS: Plan[] = [
@@ -60,16 +60,17 @@ export async function fetchReviews(): Promise<Review[]> {
 
 /** Anuncios para la landing publicados en /admin/anuncios (las políticas RLS ya filtran fechas y público). */
 export async function fetchAnnouncements(): Promise<Announcement[]> {
-  type Row = { id: string; title: string; body: string | null; starts_at: string | null; ends_at: string | null; badge?: string | null; tone?: string | null; countdown?: boolean | null };
+  type Row = { id: string; title: string; body: string | null; starts_at: string | null; ends_at: string | null; badge?: string | null; tone?: string | null; countdown?: boolean | null; sticky?: boolean | null };
   const q = (cols: string) => rest<Row[]>(`announcements?select=${cols}&placement=eq.landing_banner&status=eq.published&order=created_at.desc`);
-  // si la migración 0023 (etiqueta, color, cuenta atrás) aún no está en la base, se leen los campos de siempre
-  const rows = await q('id,title,body,starts_at,ends_at,badge,tone,countdown').catch(() => q('id,title,body,starts_at,ends_at'));
+  const base = 'id,title,body,starts_at,ends_at';
+  const styled = base + ',badge,tone,countdown';
+  const rows = await q(styled + ',sticky').catch(() => q(styled).catch(() => q(base)));
   const now = new Date().toISOString();
   return (rows ?? [])
     .filter((a) => (!a.starts_at || a.starts_at <= now) && (!a.ends_at || a.ends_at >= now))
     .map((a) => ({
       id: a.id, title: a.title, body: a.body ?? '', badge: a.badge?.trim() ?? '', tone: a.tone === 'dark' || a.tone === 'light' || a.tone === 'auto' ? a.tone : 'red',
-      endsAt: a.ends_at, countdown: !!a.countdown && !!a.ends_at,
+      endsAt: a.ends_at, countdown: !!a.countdown && !!a.ends_at, sticky: a.sticky ?? true,
     }));
 }
 

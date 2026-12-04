@@ -26,7 +26,7 @@ import { CheckCheck } from "../../components/animate-ui/icons/hugeicons/check-ch
 
 type Status = "loading" | "ready" | "error";
 
-const EMPTY_FORM: AnnouncementInput = { title: "", body: "", audience: "general", placement: "landing_banner", startsAt: null, endsAt: null, badge: "", tone: "red", countdown: false };
+const EMPTY_FORM: AnnouncementInput = { title: "", body: "", audience: "general", placement: "landing_banner", startsAt: null, endsAt: null, badge: "", tone: "red", countdown: false, sticky: true };
 
 const STATUS_LABEL: Record<Announcement["status"], string> = {
   draft: "Borrador",
@@ -131,6 +131,7 @@ export function Announcements() {
       badge: row.badge ?? "",
       tone: row.tone ?? "red",
       countdown: !!row.countdown,
+      sticky: row.sticky ?? true,
     });
     setShowForm(true);
   };
@@ -286,7 +287,7 @@ export function Announcements() {
             <label htmlFor="an-badge">Etiqueta</label>
             <div className="sp-field__control admin-field">
               <input id="an-badge" maxLength={16} placeholder="-40%" value={form.badge} onChange={(e) => setForm({ ...form, badge: e.target.value })} />
-              <span className="admin-field__hint">Opcional. Sale en una píldora antes del título.</span>
+              <span className="admin-field__hint">Opcional. En móvil aparece debajo del texto, junto a la cuenta atrás.</span>
             </div>
           </div>
           <div className="sp-field">
@@ -296,6 +297,21 @@ export function Announcements() {
               {form.tone === "auto" && (
                 <span className="admin-field__hint">Blanca cuando la página está en modo oscuro y negra en modo claro.</span>
               )}
+            </div>
+          </div>
+          <div className="sp-field">
+            <label htmlFor="an-sticky">Anuncio fijo</label>
+            <div className="sp-field__control admin-field">
+              <button
+                id="an-sticky"
+                type="button"
+                className={"switch" + (form.sticky ? " is-on" : "")}
+                role="switch"
+                aria-checked={form.sticky}
+                aria-describedby="an-sticky-hint"
+                onClick={() => setForm({ ...form, sticky: !form.sticky })}
+              />
+              <span className="admin-field__hint" id="an-sticky-hint">Mantiene el anuncio visible al desplazarse por la página.</span>
             </div>
           </div>
           <div className="sp-field">
