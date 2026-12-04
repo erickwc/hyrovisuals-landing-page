@@ -556,6 +556,17 @@ export type ClientDetail = {
   reviews: { id: string; rating: number; comment: string; created_at: string }[];
 };
 
+export async function fetchClientAdminStatus(userId: string): Promise<boolean> {
+  const { data, error } = await db().rpc("admin_client_is_admin", { p_user_id: userId });
+  if (error) throw error;
+  return data === true;
+}
+
+export async function promoteClientToAdmin(userId: string): Promise<void> {
+  const { error } = await db().rpc("admin_promote_client", { p_user_id: userId });
+  if (error) throw error;
+}
+
 export async function fetchClientDetail(userId: string): Promise<ClientDetail> {
   const sb = db();
   const [{ data: profile, error: profileError }, { data: purchases }, { data: licenses }, { data: reviews }] = await Promise.all([

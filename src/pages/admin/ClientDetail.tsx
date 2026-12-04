@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { fetchClientDetail, type ClientDetail as ClientDetailData } from "../../lib/admin-data";
+import { fetchClientAdminStatus, fetchClientDetail, promoteClientToAdmin, type ClientDetail as ClientDetailData } from "../../lib/admin-data";
 import { formatMoney, formatDate, formatTime } from "./periods";
-import { PlanCell, STATUS_LABEL } from "./shared";
+import { FormModal, PlanCell, STATUS_LABEL } from "./shared";
+import { Button } from "../../components/Button";
 import { ArrowLeft02 } from "../../components/animate-ui/icons/hugeicons/arrow-left-02";
 import { Star } from "../../components/animate-ui/icons/hugeicons/star";
 import { Calendar } from "../../components/animate-ui/icons/hugeicons/calendar";
@@ -12,6 +13,71 @@ import { Key01 } from "../../components/animate-ui/icons/hugeicons/key-01";
 import { LicensesBoard } from "./LicensesBoard";
 
 type Status = "loading" | "ready" | "error";
+
+function ClientAdminAccess({ userId, email }: { userId: string; email: string }) {
+  const [role, setRole] = useState<"loading" | "error" | "client" | "admin">("loading");
+  const [attempt, setAttempt] = useState(0);
+  const [confirming, setConfirming] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchClientAdminStatus(userId)
+      .then((isAdmin) => { if (active) setRole(isAdmin ? "admin" : "client"); })
+      .catch(() => { if (active) setRole("error"); });
+    return () => { active = false; };
+  }, [userId, attempt]);
+
+  const promote = async () => {
+    if (saving || role !== "client") return;
+    setSaving(true);
+    setError(null);
+    try {
+      await promoteClientToAdmin(userId);
+      setRole("admin");
+      setConfirming(false);
+    } catch {
+      setError("No pudimos conceder acceso de administrador. Intenta de nuevo.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="board">
+      <div className="board__toolbar">
+        <p className="board__title">Acceso al panel</p>
+        <div className="board__tools">
+          {role === "loading" && <span className="is-muted" role="status">Consultando acceso…</span>}
+          {role === "admin" && <span className="status-pill" data-status="completed" role="status">Administrador</span>}
+          {role === "client" && (
+            <Button size="sm" onClick={() => { setError(null); setConfirming(true); }}>Hacer administrador</Button>
+          )}
+          {role === "error" && (
+            <Button size="sm" variant="ghost" onClick={() => { setRole("loading"); setAttempt((value) => value + 1); }}>Reintentar</Button>
+          )}
+        </div>
+      </div>
+      {role === "error" && <p className="board__empty" role="alert">No pudimos consultar el acceso de este cliente.</p>}
+      {confirming && (
+        <FormModal
+          title="¿Conceder acceso de administrador?"
+          onClose={() => { if (!saving) setConfirming(false); }}
+          error={error}
+          actions={
+            <>
+              <Button size="sm" variant="ghost" data-modal-autofocus disabled={saving} onClick={() => setConfirming(false)}>Cancelar</Button>
+              <Button size="sm" loading={saving} onClick={promote}>{saving ? "Concediendo…" : "Confirmar acceso"}</Button>
+            </>
+          }
+        >
+          <p><strong>{email}</strong> tendrá acceso completo al panel de administración y podrá conceder acceso a otros usuarios.</p>
+        </FormModal>
+      )}
+    </div>
+  );
+}
 
 export function ClientDetail() {
   const { id = "" } = useParams();
@@ -47,8 +113,9 @@ export function ClientDetail() {
         {status === "loading" && <div className="admin-empty">Cargando cliente…</div>}
         {(status === "error" || (status === "ready" && !data)) && <div className="admin-empty">No pudimos cargar este cliente.</div>}
 
-        {status === "ready" && data && (
+        {status === "ready" && data && data.profile.id === id && (
           <>
+            <ClientAdminAccess key={id} userId={data.profile.id} email={data.profile.email} />
             <div className="board">
               <div className="board__kpis">
                 <div className="kpi">

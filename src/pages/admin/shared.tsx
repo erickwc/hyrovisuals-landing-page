@@ -215,7 +215,9 @@ export function FormModal({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const prevFocus = document.activeElement as HTMLElement | null;
-    dialogRef.current?.querySelector<HTMLElement>("input, textarea, button.select-field__trigger")?.focus();
+    const dialog = dialogRef.current;
+    (dialog?.querySelector<HTMLElement>("[data-modal-autofocus]") ??
+      dialog?.querySelector<HTMLElement>("input, textarea, button.select-field__trigger"))?.focus();
     const onKey = (e: KeyboardEvent) => {
       // Con una lista desplegable abierta, Escape solo cierra la lista.
       if (e.key === "Escape" && !dialogRef.current?.querySelector(".select-field__list")) closeRef.current();
@@ -250,7 +252,7 @@ export function FormModal({
           {children}
         </div>
         {/* El error va pegado a los botones: en un panel largo se ve sin tener que bajar */}
-        {error && <p className="form-error">{error}</p>}
+        {error && <p className="form-error" role="alert">{error}</p>}
         <div className="form-foot">{actions}</div>
       </div>
     </div>
