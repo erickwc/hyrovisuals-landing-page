@@ -504,6 +504,7 @@ export async function fetchClients(): Promise<ClientRow[]> {
 
 export type AdminLicense = {
   id: string;
+  purchase_id: string | null;
   license_key: string;
   plan_id: string;
   product_id: string;
@@ -517,7 +518,7 @@ export type AdminLicense = {
 };
 
 const LICENSE_SELECT =
-  "id, license_key, plan_id, product_id, created_at, status, source, note, products(name), license_activations(id, device_name, platform, app_version, last_seen_at, released_at)";
+  "id, purchase_id, license_key, plan_id, product_id, created_at, status, source, note, products(name), license_activations(id, device_name, platform, app_version, last_seen_at, released_at)";
 
 type LicenseRow = Omit<AdminLicense, "activation"> & {
   license_activations: (NonNullable<AdminLicense["activation"]> & { released_at: string | null })[] | null;
@@ -553,6 +554,7 @@ export type ClientDetail = {
   profile: { id: string; email: string; createdAt: string };
   purchases: SaleRow[];
   licenses: AdminLicense[];
+  licensesUnavailable: boolean;
   reviews: { id: string; rating: number; comment: string; created_at: string }[];
 };
 
@@ -569,7 +571,7 @@ export async function promoteClientToAdmin(userId: string): Promise<void> {
 
 export async function fetchClientDetail(userId: string): Promise<ClientDetail> {
   const sb = db();
-  const [{ data: profile, error: profileError }, { data: purchases }, { data: licenses }, { data: reviews }] = await Promise.all([
+  const [{ data: profile, error: profileError }, { data: purchases }, { data: licenses, error: licensesError }, { data: reviews }] = await Promise.all([
     sb.from("profiles").select("id, email, created_at").eq("id", userId).single(),
     sb.from("purchases").select(PURCHASE_SELECT).eq("user_id", userId).order("created_at", { ascending: false }),
     sb.from("licenses").select(LICENSE_SELECT).eq("user_id", userId).order("created_at", { ascending: false }),
@@ -582,6 +584,7 @@ export async function fetchClientDetail(userId: string): Promise<ClientDetail> {
     profile: { id: profile!.id, email, createdAt: profile!.created_at },
     purchases: ((purchases ?? []) as unknown as Omit<SaleRow, "profiles">[]).map((p) => ({ ...p, profiles: { email } })),
     licenses: ((licenses ?? []) as unknown as LicenseRow[]).map(toAdminLicense),
+    licensesUnavailable: Boolean(licensesError),
     reviews: reviews ?? [],
   };
 }

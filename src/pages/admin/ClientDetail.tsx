@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { fetchClientAdminStatus, fetchClientDetail, promoteClientToAdmin, type ClientDetail as ClientDetailData } from "../../lib/admin-data";
+import { fetchClientAdminStatus, fetchClientDetail, promoteClientToAdmin, type AdminLicense, type ClientDetail as ClientDetailData } from "../../lib/admin-data";
 import { formatMoney, formatDate, formatTime } from "./periods";
 import { FormModal, PlanCell, STATUS_LABEL } from "./shared";
 import { Button } from "../../components/Button";
@@ -96,6 +96,13 @@ export function ClientDetail() {
 
   const paid = data?.purchases.filter((p) => p.status === "paid") ?? [];
   const spent = Math.round(paid.reduce((a, p) => a + Number(p.amount), 0) * 100) / 100;
+  const licensesByPurchase = new Map<string, AdminLicense[]>();
+  for (const license of data?.licenses ?? []) {
+    if (!license.purchase_id) continue;
+    const group = licensesByPurchase.get(license.purchase_id);
+    if (group) group.push(license);
+    else licensesByPurchase.set(license.purchase_id, [license]);
+  }
 
   return (
     <div className="admin__page">
@@ -147,8 +154,10 @@ export function ClientDetail() {
                     <Key01 size={14} />
                     Licencias
                   </p>
-                  <p className="kpi__value">{data.licenses.filter((l) => l.status === "active").length}</p>
-                  <p className="kpi__foot">{data.licenses.filter((l) => l.activation).length} activadas en un equipo</p>
+                  <p className="kpi__value">{data.licensesUnavailable ? "—" : data.licenses.filter((l) => l.status === "active").length}</p>
+                  <p className="kpi__foot">
+                    {data.licensesUnavailable ? "No disponibles" : `${data.licenses.filter((l) => l.activation).length} activadas en un equipo`}
+                  </p>
                 </div>
               </div>
             </div>
@@ -167,6 +176,7 @@ export function ClientDetail() {
                     <thead>
                       <tr>
                         <th>Plan</th>
+                        <th>Claves de activación</th>
                         <th className="is-num">Importe</th>
                         <th>Descuento</th>
                         <th>Estado</th>
@@ -178,6 +188,9 @@ export function ClientDetail() {
                         <tr key={p.id}>
                           <td>
                             <PlanCell planId={p.plan_id} />
+                          </td>
+                          <td>
+                            <PurchaseLicenseKeys licenses={licensesByPurchase.get(p.id)} unavailable={data.licensesUnavailable} />
                           </td>
                           <td className="is-num">{formatMoney(Number(p.amount))}</td>
                           <td>
@@ -206,7 +219,13 @@ export function ClientDetail() {
               )}
             </div>
 
-            <LicensesBoard userId={id} licenses={data.licenses} onChanged={load} />
+            {data.licensesUnavailable ? (
+              <div className="board">
+                <p className="board__empty" role="alert">No se pudieron cargar las licencias del cliente.</p>
+              </div>
+            ) : (
+              <LicensesBoard userId={id} licenses={data.licenses} onChanged={load} />
+            )}
 
             <div className="board">
               <div className="board__main">
@@ -249,5 +268,21 @@ export function ClientDetail() {
         )}
       </div>
     </div>
+  );
+}
+
+function PurchaseLicenseKeys({ licenses, unavailable }: { licenses?: AdminLicense[]; unavailable: boolean }) {
+  if (unavailable) return <span className="is-muted">No disponibles</span>;
+  if (!licenses?.length) return <span className="is-muted">Sin claves asociadas</span>;
+
+  return (
+    <ul className="purchase-license-keys">
+      {licenses.map((license) => (
+        <li key={license.id}>
+          <code className="mono">{license.license_key}</code>
+          {license.status === "revoked" && <span className="status-pill" data-status="refunded">Revocada</span>}
+        </li>
+      ))}
+    </ul>
   );
 }
