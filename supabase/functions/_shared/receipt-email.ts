@@ -239,7 +239,7 @@ export function licenseNotice(productName: string, planId: string, keysCount: nu
   const date = new Intl.DateTimeFormat("es-SV", {
     day: "numeric", month: "short", year: "numeric", timeZone: "America/El_Salvador",
   }).format(new Date(createdAt));
-  const intro = `Te damos acceso a ${productName} de parte de Hyro Visuals. Ya puedes consultar ${keysCount === 1 ? "tu clave" : "tus claves"} de activación en tu biblioteca.`;
+  const intro = `Hyro ha emitido una licencia de ${productName} para tu cuenta. Puedes consultar ${keysCount === 1 ? "tu clave" : "tus claves"} de activación en tu biblioteca.`;
   return {
     subject: `${productName} · Licencia emitida · Plan ${planName}`,
     text: `Tu licencia ya está en tu cuenta\n\n${intro}\n\nPlan: ${planName}\nFecha: ${date}\nClaves: ${keysCount}\nEmisión: #${reference}\n\nIr a mi biblioteca: ${SITE}/cuenta/biblioteca`,
