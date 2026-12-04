@@ -95,7 +95,10 @@ const en: Dict = {
     eyebrow: 'Reviews', t1: 'What producers', t2: 'are saying', lead: 'Producers who keep Hyro Visuals open in every session.',
     verified: 'Verified customer', anon: 'Hyro customer',
     empty: 'No reviews yet. Customers can leave theirs from their library.', error: 'We couldn’t load the reviews.',
-    ctaT: 'Already using it?', ctaD: 'Tell other producers what you think: leave your review from your library.', cta: 'Leave a review',
+    ctaT: 'Already using it?', ctaD: 'Share your experience with Hyro Visuals with other producers.', cta: 'Leave a review',
+    ineligible: 'You need a verified purchase and an active license to leave a review.',
+    openError: 'The review form could not open. Please try again.',
+    saved: 'Your review was saved.', deleted: 'Your review was deleted.',
   },
   faq: {
     eyebrow: 'Help', t1: 'Frequent', t2: 'questions', lead: 'Everything you need to know before installing it.', min: 'Minimum requirements',

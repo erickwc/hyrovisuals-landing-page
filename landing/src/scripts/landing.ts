@@ -5,6 +5,7 @@ import { fetchAccount, fetchAnnouncements, fetchHiddenSections, fetchPlans, fetc
 import { mountAll } from '../lib/hvl-player.js';
 import { planName, priceParts, invoiceNo, barcodeText, ticketDate, barcodePath } from '../lib/ticket';
 import { richHtml } from '../lib/rich';
+import { useDict } from '../i18n';
 import { tour } from './tour';
 
 const $ = <T extends Element = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s);
@@ -406,9 +407,8 @@ function buy() {
 
 /* ---------- Reseñas: se refrescan desde Supabase ---------- */
 function reviews() {
-  // «Dejar mi reseña»: con sesión va directo a la biblioteca; sin ella, al login y de vuelta a la biblioteca
   const cta = $<HTMLAnchorElement>('#reviewCta');
-  if (cta) cta.href = storedSession() ? '/cuenta/biblioteca' : `/login?next=${encodeURIComponent('/cuenta/biblioteca')}`;
+  const ctaStatus = $('#reviewCtaStatus');
   const box = $('#reviews')!;
   const star = $<HTMLTemplateElement>('#starTpl')!.content.firstElementChild!;
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -484,7 +484,32 @@ function reviews() {
     box.replaceChildren(...list.map(card));
     setup();
   };
-  fetchReviews().then(paint).catch((e) => console.warn('[Hyro] reseñas', e.message));
+  const refresh = () => fetchReviews().then(paint).catch((e) => console.warn('[Hyro] reseñas', e.message));
+  void refresh();
+  cta?.addEventListener('click', async (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !storedSession()) return;
+    event.preventDefault();
+    if (cta.hasAttribute('aria-busy') || cta.getAttribute('aria-expanded') === 'true') return;
+    const feedback = (key: 'ineligible' | 'openError' | 'saved' | 'deleted') => {
+      if (ctaStatus) ctaStatus.textContent = useDict(lang()).rev[key];
+    };
+    if (ctaStatus) ctaStatus.textContent = '';
+    cta.setAttribute('aria-busy', 'true');
+    try {
+      const { openReviewEditor } = await import('./review-editor');
+      const result = await openReviewEditor(cta, (review) => {
+        feedback(review ? 'saved' : 'deleted');
+        void refresh();
+      });
+      if (result === 'signed-out') location.assign(cta.href);
+      if (result === 'ineligible') feedback('ineligible');
+    } catch (error) {
+      console.warn('[Hyro] formulario de reseña', error);
+      feedback('openError');
+    } finally {
+      cta.removeAttribute('aria-busy');
+    }
+  });
   // otro idioma: las mismas reseñas con sus rótulos («Cliente verificado»…); sin Supabase, las de la otra página
   document.addEventListener('lang:change', (e) => {
     if (shown) paint(shown);

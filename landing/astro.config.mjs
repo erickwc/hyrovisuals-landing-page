@@ -42,5 +42,11 @@ export default defineConfig({
   },
   build: { inlineStylesheets: 'auto' },
   devToolbar: { enabled: false },
-  vite: { plugins: [appRoutesInDev] },
+  vite: {
+    plugins: [appRoutesInDev],
+    define: {
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(process.env.PUBLIC_SUPABASE_URL ?? ''),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(process.env.PUBLIC_SUPABASE_ANON_KEY ?? ''),
+    },
+  },
 });

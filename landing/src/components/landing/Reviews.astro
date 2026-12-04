@@ -46,10 +46,11 @@ const initials = (n: string | null) => (n || 'H').split(/\s+/).map((w) => w[0]).
         <button class="rv-arrow" type="button" data-step="1" aria-label={d.a11y.next}><Icon name="arrowRight" /></button>
       </div>
       </div>
-      <a class="rv rv-cta" id="reviewCta" href="/login?next=%2Fcuenta%2Fbiblioteca">
+      <a class="rv rv-cta" id="reviewCta" href="/login?next=%2Fcuenta%2Fbiblioteca" data-mini-trigger aria-haspopup="dialog" aria-expanded="false" aria-describedby="reviewCtaStatus">
         <b>{d.rev.ctaT}</b>
         <span>{d.rev.ctaD}</span>
         <span class="rv-cta-go">{d.rev.cta}<Icon name="arrowRight" /></span>
+        <span id="reviewCtaStatus" role="status"></span>
       </a>
     </div>
     <template id="starTpl"><Icon name="star" /></template>

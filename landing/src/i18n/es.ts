@@ -101,7 +101,10 @@ const es = {
     eyebrow: 'Reseñas', t1: 'Lo que dicen', t2: 'los productores', lead: 'Productores que ya tienen Hyro Visuals abierto en cada sesión.',
     verified: 'Cliente verificado', anon: 'Cliente de Hyro',
     empty: 'Todavía no hay reseñas. Los clientes pueden dejar la suya desde su biblioteca.', error: 'No pudimos cargar las reseñas.',
-    ctaT: '¿Ya lo usas?', ctaD: 'Cuéntale a otros productores qué te parece: deja tu reseña desde tu biblioteca.', cta: 'Dejar mi reseña',
+    ctaT: '¿Ya lo usas?', ctaD: 'Comparte tu experiencia con Hyro Visuals con otros productores.', cta: 'Dejar mi reseña',
+    ineligible: 'Necesitas una compra verificada y una licencia activa para dejar tu reseña.',
+    openError: 'No se pudo abrir el formulario. Inténtalo de nuevo.',
+    saved: 'Guardamos tu reseña.', deleted: 'Eliminamos tu reseña.',
   },
   faq: {
     eyebrow: 'Ayuda', t1: 'Preguntas', t2: 'frecuentes', lead: 'Todo lo que necesitas saber antes de instalarlo.', min: 'Requisitos mínimos',

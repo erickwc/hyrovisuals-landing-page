@@ -886,82 +886,8 @@
   }
 }
 
-.review-form {
-  display: grid;
-  gap: 14px;
-}
-.cuenta :is(.lib-review-modal, .lib-keys-modal, .lib-release-modal) .mini-modal__body {
+.cuenta :is(.lib-keys-modal, .lib-release-modal) .mini-modal__body {
   padding-top: 10px;
-}
-.cuenta .lib-review-modal .btn:not(.ghost) {
-  background-color: var(--btn);
-  transition: color 0.2s, background-color 0.2s;
-}
-.cuenta .lib-review-modal .btn:not(.ghost) :is(.btn__bg, .btn__fill) {
-  display: none;
-}
-.cuenta .lib-review-modal .btn:not(.ghost):is(:hover:not(:disabled), :focus-visible, .is-loading) {
-  background-color: var(--red);
-}
-.review-form__desc {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.5;
-}
-/* estrellas sin contorno: apagadas de fondo, rojas al calificar */
-.stars {
-  display: flex;
-  gap: 2px;
-  margin-left: -3px;
-}
-.stars button {
-  display: grid;
-  place-items: center;
-  padding: 3px;
-  border-radius: 8px;
-  color: color-mix(in srgb, var(--text) 16%, transparent);
-  transition: color 0.15s;
-}
-.stars button[data-active="true"] {
-  color: var(--red);
-}
-/* pie de la reseña: eliminar a la izquierda, enviar a la derecha */
-.review-form__delete {
-  margin-right: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  padding-inline: 10px;
-  border-radius: 999px;
-  color: var(--muted);
-  font: 500 13px var(--body);
-  transition: color 0.2s, background-color 0.2s;
-}
-.review-form__delete:hover:not(:disabled) {
-  color: var(--red);
-  background: var(--red-soft);
-}
-.review-form__confirm {
-  margin-right: auto;
-  font-size: 14px;
-  color: var(--text);
-}
-.review-form textarea {
-  width: 100%;
-  min-height: 100px;
-  resize: vertical;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  padding: 12px 16px;
-  background: var(--card-2);
-  color: var(--text);
-  font: 500 14px/1.5 var(--body);
-  transition: border-color 0.2s;
-}
-.review-form textarea:focus {
-  outline: none;
-  border-color: var(--text);
 }
 
 /* ---------- compras: tickets ---------- */
@@ -1439,27 +1365,6 @@ html:has(.receipt-viewer[open]) { overflow: hidden; }
 }
 
 /* reseña: el Instagram opcional, con su @ fijo adelante; mismo campo que el comentario */
-.review-form__ig {
-  margin-top: 8px;
-  display: grid;
-  gap: 10px;
-}
-.review-form__ig-field {
-  gap: 4px;
-}
-.review-form__ig-field[data-invalid="true"] {
-  border-color: var(--red);
-}
-.review-form__ig-field b {
-  color: var(--muted);
-  font-weight: 500;
-}
-.review-form__ig-hint {
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-
 /* en el teléfono, las tres partes de la cuenta en una barra fija abajo (arriba quedan el logo y los iconos) */
 .dash-tabbar {
   display: none;

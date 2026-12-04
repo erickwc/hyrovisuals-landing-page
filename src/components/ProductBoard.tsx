@@ -1,21 +1,18 @@
 import { useEffect, useState } from "react";
 import { usePrefs } from "../lib/prefs";
 import { asset } from "../lib/asset";
-import { cleanInstagram, deleteReview, fetchDownloadUrl, fetchReview, markVersionSeen, platformName, releaseActivation, saveReview } from "../lib/account-data";
-import type { License, Platform, Product } from "../lib/account-data";
+import { fetchDownloadUrl, fetchReview, markVersionSeen, platformName, releaseActivation } from "../lib/account-data";
+import type { License, Platform, Product, Review } from "../lib/account-data";
 import { Button } from "./Button";
 import { MiniModal } from "./MiniModal";
 import { AppleIcon, WindowsIcon } from "./HugeIcons";
-import { AnimateIcon } from "./animate-ui/icons/icon";
 import { Copy01 } from "./animate-ui/icons/hugeicons/copy-01";
 import { Check } from "./animate-ui/icons/hugeicons/check";
 import { Star } from "./animate-ui/icons/hugeicons/star";
 import { View } from "./animate-ui/icons/hugeicons/view";
 import { EyeOff } from "./animate-ui/icons/hugeicons/eye-off";
 import { ArrowDown01 } from "./animate-ui/icons/hugeicons/arrow-down-01";
-import { Delete02 } from "./animate-ui/icons/hugeicons/delete-02";
-
-type ReviewStatus = "idle" | "submitting" | "error" | "confirmDelete" | "deleting" | "deleteError";
+import { ReviewModal } from "./ReviewModal";
 
 // el instalador de este equipo va primero
 const PLATFORMS: Platform[] = /Mac|iPhone|iPad/.test(navigator.userAgent) ? ["mac", "windows"] : ["windows", "mac"];
@@ -42,14 +39,7 @@ export function ProductBoard({ product }: { product: Product }) {
   const [releaseError, setReleaseError] = useState<string | null>(null);
 
   const [reviewAnchor, setReviewAnchor] = useState<HTMLElement | null>(null);
-  const [saved, setSaved] = useState({ rating: 0, comment: "", instagram: "" });
-  const [rating, setRating] = useState(0);
-  const [hoverRating, setHoverRating] = useState(0);
-  const [comment, setComment] = useState("");
-  const [instagram, setInstagram] = useState("");
-  // lo que escribió no es un usuario de Instagram (y no está vacío)
-  const igInvalid = instagram.trim() !== "" && !cleanInstagram(instagram);
-  const [reviewStatus, setReviewStatus] = useState<ReviewStatus>("idle");
+  const [saved, setSaved] = useState<Review | null>(null);
   const [reviewNotice, setReviewNotice] = useState<"saved" | "deleted" | null>(null);
 
   const keys = product.licenses.map((l) =>
@@ -67,16 +57,15 @@ export function ProductBoard({ product }: { product: Product }) {
 
   useEffect(() => {
     if (product.hasUnseenVersion) markVersionSeen(product.id);
-    fetchReview(product.id)
-      .then((review) => {
-        if (!review) return;
-        setSaved({ rating: review.rating, comment: review.comment, instagram: review.instagram });
-        setRating(review.rating);
-        setComment(review.comment);
-        setInstagram(review.instagram);
-      })
-      .catch(() => {});
   }, [product.id, product.hasUnseenVersion]);
+
+  useEffect(() => {
+    let current = true;
+    fetchReview(product.id).then((review) => {
+      if (current) setSaved(review);
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [product.id]);
 
   useEffect(() => {
     if (!reviewNotice) return;
@@ -235,47 +224,8 @@ export function ProductBoard({ product }: { product: Product }) {
     if (reviewAnchor) return setReviewAnchor(null);
     setKeysAnchor(null);
     setReleaseTarget(null);
-    setRating(saved.rating);
-    setComment(saved.comment);
-    setInstagram(saved.instagram);
-    setReviewStatus("idle");
     setReviewAnchor(el);
   };
-
-  const onSubmitReview = async () => {
-    if (rating === 0 || igInvalid) return;
-    setReviewStatus("submitting");
-    try {
-      const review = await saveReview(product.id, rating, comment, instagram);
-      setSaved({ rating: review.rating, comment: review.comment, instagram: review.instagram });
-      setInstagram(review.instagram);
-      setReviewStatus("idle");
-      setReviewAnchor(null);
-      setReviewNotice("saved");
-    } catch {
-      setReviewStatus("error");
-    }
-  };
-
-  const onDeleteReview = async () => {
-    setReviewStatus("deleting");
-    try {
-      await deleteReview(product.id);
-      setSaved({ rating: 0, comment: "", instagram: "" });
-      setRating(0);
-      setComment("");
-      setInstagram("");
-      setReviewStatus("idle");
-      setReviewAnchor(null);
-      setReviewNotice("deleted");
-    } catch {
-      setReviewStatus("deleteError");
-    }
-  };
-
-  const shownRating = hoverRating || rating;
-  const busy = reviewStatus === "submitting" || reviewStatus === "deleting";
-  const confirming = reviewStatus === "confirmDelete" || reviewStatus === "deleting";
 
   return (
     <article className="lib-product" aria-labelledby={`product-${product.id}`}>
@@ -427,12 +377,12 @@ export function ProductBoard({ product }: { product: Product }) {
         data-mini-trigger
         aria-haspopup="dialog"
         aria-expanded={Boolean(reviewAnchor)}
-        aria-label={saved.rating ? t.edit : t.addReview}
+        aria-label={saved ? t.edit : t.addReview}
         onClick={(e) => toggleReview(e.currentTarget)}
       >
         <span className="lib-review__heading">
-          <span className="lib-review__title">{saved.rating ? t.myReview : t.reviewCta}</span>
-          {saved.rating > 0 && (
+          <span className="lib-review__title">{saved ? t.myReview : t.reviewCta}</span>
+          {saved && saved.rating > 0 && (
             <span className="lib-review__rating" role="img" aria-label={`${saved.rating} / 5`}>
               {[1, 2, 3, 4, 5].map((value) => (
                 <Star key={value} size={15} fill="currentColor" stroke="none" data-on={value <= saved.rating} />
@@ -440,109 +390,25 @@ export function ProductBoard({ product }: { product: Product }) {
             </span>
           )}
         </span>
-        {saved.comment && <span className="lib-review__comment">{saved.comment}</span>}
-        {saved.instagram && <span className="lib-review__instagram">@{saved.instagram}</span>}
+        {saved?.comment && <span className="lib-review__comment">{saved.comment}</span>}
+        {saved?.instagram && <span className="lib-review__instagram">@{saved.instagram}</span>}
         {reviewNotice && <span className="lib-review__notice" aria-hidden="true">{reviewNotice === "deleted" ? t.reviewDeleted : t.reviewSuccess}</span>}
       </button>
       <span className="sr-only" role="status">
         {reviewNotice && (reviewNotice === "deleted" ? t.reviewDeleted : t.reviewSuccess)}
       </span>
 
-      <MiniModal
-        open={Boolean(reviewAnchor)}
+      <ReviewModal
         anchor={reviewAnchor}
-        placement="top"
-        className="lib-review-modal"
+        productId={product.id}
+        review={saved}
+        t={t}
         onClose={() => setReviewAnchor(null)}
-        locked={busy}
-        title={t.reviewTitle}
-        wide
-        footer={
-          confirming ? (
-            // confirmación en el mismo pie: no abre otra ventana encima
-            <>
-              <span className="review-form__confirm">{t.deleteConfirm}</span>
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => setReviewStatus("idle")}>
-                {t.deleteCancel}
-              </Button>
-              <Button size="sm" loading={reviewStatus === "deleting"} onClick={onDeleteReview}>
-                {reviewStatus === "deleting" ? t.deleting : t.deleteYes}
-              </Button>
-            </>
-          ) : (
-            <>
-              {saved.rating > 0 && (
-                <AnimateIcon animateOnHover asChild>
-                  <button type="button" className="review-form__delete" disabled={busy} onClick={() => setReviewStatus("confirmDelete")}>
-                    <Delete02 size={16} />
-                    {t.deleteReview}
-                  </button>
-                </AnimateIcon>
-              )}
-              <Button size="sm" disabled={rating === 0 || igInvalid} loading={reviewStatus === "submitting"} onClick={onSubmitReview}>
-                {reviewStatus === "submitting" ? t.submitting : t.submitReview}
-              </Button>
-            </>
-          )
-        }
-      >
-        <div className="review-form">
-          <p className="review-form__desc">{t.reviewSubtitle}</p>
-          <div className="stars" role="radiogroup" aria-label={t.ratingLabel} onPointerLeave={() => setHoverRating(0)}>
-            {[1, 2, 3, 4, 5].map((value) => (
-              <AnimateIcon key={value} animateOnHover asChild>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={value === rating}
-                  aria-label={`${value} / 5`}
-                  data-active={value <= shownRating}
-                  onPointerEnter={() => setHoverRating(value)}
-                  onClick={() => setRating(value)}
-                >
-                  <Star size={22} fill="currentColor" stroke="none" />
-                </button>
-              </AnimateIcon>
-            ))}
-          </div>
-
-          <textarea
-            aria-label={t.commentLabel}
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            placeholder={t.commentPlaceholder}
-            maxLength={600}
-          />
-
-          {/* opcional: en la web se muestra su @ y lleva a su perfil (así se dan a conocer los productores) */}
-          <div className="review-form__ig">
-            <span className="field__control review-form__ig-field" data-invalid={igInvalid}>
-              <b aria-hidden="true">@</b>
-              <input
-                type="text"
-                aria-label={t.instagramLabel}
-                aria-invalid={igInvalid}
-                aria-describedby={igInvalid ? `review-instagram-error-${product.id}` : undefined}
-                inputMode="text"
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                maxLength={60}
-                value={instagram.replace(/^@/, "")}
-                onChange={(e) => setInstagram(e.target.value)}
-                placeholder={t.instagramPlaceholder}
-              />
-            </span>
-            {igInvalid && <span className="review-form__ig-hint" id={`review-instagram-error-${product.id}`}>{t.instagramInvalid}</span>}
-          </div>
-
-          {(reviewStatus === "error" || reviewStatus === "deleteError") && (
-            <p className="auth__msg" data-tone="error">
-              {reviewStatus === "error" ? t.reviewError : t.deleteError}
-            </p>
-          )}
-        </div>
-      </MiniModal>
+        onChange={(review) => {
+          setSaved(review);
+          setReviewNotice(review ? "saved" : "deleted");
+        }}
+      />
     </article>
   );
 }
