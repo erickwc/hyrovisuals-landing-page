@@ -16,6 +16,12 @@ import { FormModal } from "./shared";
 import { formatDate, formatTime } from "./periods";
 import { PlanCell } from "./shared";
 
+const activationDateTime = new Intl.DateTimeFormat("es-SV", {
+  dateStyle: "medium",
+  timeStyle: "medium",
+  timeZone: "America/El_Salvador",
+});
+
 /* Licencias de un cliente: clave, plan, origen (compra o emitida a mano), equipo donde está activada y acciones.
    "Emitir licencias" crea tantas claves como dice el plan elegido, sin pasar por una compra. */
 export function LicensesBoard({ userId, licenses, onChanged }: { userId: string; licenses: AdminLicense[]; onChanged: () => void }) {
@@ -25,6 +31,7 @@ export function LicensesBoard({ userId, licenses, onChanged }: { userId: string;
   const [form, setForm] = useState({ productId: "", planId: "", note: "" });
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [issueNotice, setIssueNotice] = useState<"sent" | "not-sent" | null>(null);
   // acción por fila: primer clic pide confirmar
   const [confirm, setConfirm] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -57,8 +64,10 @@ export function LicensesBoard({ userId, licenses, onChanged }: { userId: string;
     if (!form.productId || !form.planId) return;
     setSaving(true);
     setFormError(null);
+    setIssueNotice(null);
     try {
-      await adminIssueLicenses({ userId, ...form });
+      const { emailSent } = await adminIssueLicenses({ userId, ...form });
+      setIssueNotice(emailSent ? "sent" : "not-sent");
       setShowForm(false);
       setForm((f) => ({ ...f, note: "" }));
       onChanged();
@@ -108,6 +117,13 @@ export function LicensesBoard({ userId, licenses, onChanged }: { userId: string;
           {rowError}
         </p>
       )}
+      {issueNotice && (
+        <p className="board__empty" role={issueNotice === "sent" ? "status" : "alert"}>
+          {issueNotice === "sent"
+            ? "Licencias emitidas. Se envió un correo al usuario."
+            : "Licencias emitidas, pero no se pudo enviar el correo al usuario."}
+        </p>
+      )}
 
       {licenses.length === 0 ? (
         <p className="board__empty">Sin licencias.</p>
@@ -120,6 +136,7 @@ export function LicensesBoard({ userId, licenses, onChanged }: { userId: string;
                 <th>Plan</th>
                 <th>Origen</th>
                 <th>Equipo</th>
+                <th title="Hora de El Salvador">Fecha y hora de activación</th>
                 <th>Estado</th>
                 <th>Creada</th>
                 <th />
@@ -152,6 +169,16 @@ export function LicensesBoard({ userId, licenses, onChanged }: { userId: string;
                         </span>
                       ) : (
                         <span className="is-muted">Sin activar</span>
+                      )}
+                    </td>
+                    <td>
+                      {l.activatedAt ? (
+                        <>
+                          <time dateTime={l.activatedAt}>{activationDateTime.format(new Date(l.activatedAt))}</time>
+                          {!l.activation && <span className="is-muted"> · Histórica</span>}
+                        </>
+                      ) : (
+                        <span className="is-muted">Sin activación registrada</span>
                       )}
                     </td>
                     <td>

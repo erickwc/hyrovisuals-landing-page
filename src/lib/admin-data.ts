@@ -513,30 +513,37 @@ export type AdminLicense = {
   source: "purchase" | "manual";
   note: string | null;
   products: { name: string } | null;
+  /** Fecha de la activación vigente o de la más reciente si el equipo se liberó. */
+  activatedAt: string | null;
   /** Equipo que la usa ahora mismo (solo la activación vigente). */
   activation: { id: string; device_name: string | null; platform: string | null; app_version: string | null; last_seen_at: string } | null;
 };
 
 const LICENSE_SELECT =
-  "id, purchase_id, license_key, plan_id, product_id, created_at, status, source, note, products(name), license_activations(id, device_name, platform, app_version, last_seen_at, released_at)";
+  "id, purchase_id, license_key, plan_id, product_id, created_at, status, source, note, products(name), license_activations(id, device_name, platform, app_version, activated_at, last_seen_at, released_at)";
 
-type LicenseRow = Omit<AdminLicense, "activation"> & {
-  license_activations: (NonNullable<AdminLicense["activation"]> & { released_at: string | null })[] | null;
+type LicenseRow = Omit<AdminLicense, "activation" | "activatedAt"> & {
+  license_activations: (NonNullable<AdminLicense["activation"]> & { activated_at: string; released_at: string | null })[] | null;
 };
-const toAdminLicense = ({ license_activations, ...l }: LicenseRow): AdminLicense => ({
-  ...l,
-  activation: (license_activations ?? []).find((a) => !a.released_at) ?? null,
-});
+function toAdminLicense({ license_activations, ...license }: LicenseRow): AdminLicense {
+  const activations = license_activations ?? [];
+  const activation = activations.find((entry) => !entry.released_at) ?? null;
+  let latest: string | null = null;
+  for (const entry of activations) {
+    if (entry.activated_at && (!latest || Date.parse(entry.activated_at) > Date.parse(latest))) {
+      latest = entry.activated_at;
+    }
+  }
+  return { ...license, activation, activatedAt: activation?.activated_at ?? latest };
+}
 
 /** Emite tantas claves como dice el plan, sin compra (regalos, soporte, pruebas). */
 export async function adminIssueLicenses(input: { userId: string; productId: string; planId: string; note: string }) {
-  const { error } = await db().rpc("admin_issue_licenses", {
-    p_user_id: input.userId,
-    p_product_id: input.productId,
-    p_plan_id: input.planId,
-    p_note: input.note,
-  });
-  if (error) throw error;
+  const { data, error } = await db().functions.invoke<{ emailSent: boolean }>("admin-issue-licenses", { body: input });
+  if (error || typeof data?.emailSent !== "boolean") {
+    throw new Error("No se pudo confirmar la emisión. Revisa la lista de licencias antes de volver a intentarlo.");
+  }
+  return data;
 }
 
 /** Revocar saca a la app del equipo en su próxima verificación (≤ 30 s). */

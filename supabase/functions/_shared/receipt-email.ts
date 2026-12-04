@@ -101,6 +101,7 @@ const INK = "#0b0b0b";
 const PAPER = "#efece6";
 const MUTED = "#6e6a63";
 const RED = "#ff2a3d";
+const BACKGROUND = "#050505";
 const DISPLAY = "'Monument Extended','Arial Black',Arial,sans-serif";
 const BODY = "'Space Grotesk',Helvetica,Arial,sans-serif";
 
@@ -129,6 +130,16 @@ function barcodeHtml(code: string) {
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><tr>${cells.join("")}</tr></table>`;
 }
 
+/** Paper cutouts rendered with table cells so they survive email CSS filtering. */
+function ticketEdge(edge: "top" | "bottom") {
+  const radius = edge === "top" ? "0 0 8px 8px" : "8px 8px 0 0";
+  return `<tr aria-hidden="true"><td style="padding:0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;border-collapse:collapse;"><tr>
+      ${Array.from({ length: 32 }, () => `<td style="height:5px;padding:0;font-size:0;line-height:0;"><div style="height:5px;width:70%;margin:0 auto;background-color:${BACKGROUND};border-radius:${radius};">&nbsp;</div></td>`).join("")}
+    </tr></table>
+  </td></tr>`;
+}
+
 function layout(opts: {
   t: (typeof COPY)[Lang];
   name: string;
@@ -142,10 +153,12 @@ function layout(opts: {
   money: Row[];
   total: string;
   code: string;
+  issuanceIntro?: string;
 }) {
   const { t } = opts;
+  const issuance = opts.issuanceIntro !== undefined;
   const label = (text: string) => `<span style="font-family:${BODY};font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${MUTED};">${esc(text)}</span>`;
-  const feats = t.feats
+  const feats = (issuance ? ["Windows y macOS"] : t.feats)
     .map((f) => `<span style="display:inline-block;margin:0 14px 6px 0;font-family:${BODY};font-size:10.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#3b3934;"><span style="display:inline-block;width:6px;height:6px;margin:0 7px 1px 0;background-color:${RED};"></span>${esc(f)}</span>`)
     .join("");
   const cell = (title: string, value: string) => `<td valign="top" style="padding:0 10px 0 0;">${label(title)}<div style="margin-top:4px;font-family:${BODY};font-size:15px;font-weight:700;letter-spacing:0.02em;text-transform:uppercase;color:${INK};">${esc(value)}</div></td>`;
@@ -167,20 +180,21 @@ function layout(opts: {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;border-collapse:collapse;">
 <tr><td>
   <div style="font-family:${DISPLAY};font-weight:800;font-size:22px;letter-spacing:0.02em;color:#f3f1ec;margin-bottom:36px;">HYRO</div>
-  <p style="margin:0 0 10px;font-family:${BODY};font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${RED};">${esc(t.eyebrow)}</p>
-  <h1 style="margin:0 0 14px;font-family:${DISPLAY};font-weight:800;font-size:26px;line-height:1.05;letter-spacing:0.02em;text-transform:uppercase;color:#f3f1ec;">${esc(t.heading)}</h1>
-  <p style="margin:0 0 26px;font-family:${BODY};font-size:14px;line-height:1.6;color:#a9a69f;">${esc(t.intro(opts.name))}</p>
+  <p style="margin:0 0 10px;font-family:${BODY};font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${RED};">${esc(issuance ? "Emisión de licencia" : t.eyebrow)}</p>
+  <h1 style="margin:0 0 14px;font-family:${DISPLAY};font-weight:800;font-size:26px;line-height:1.05;letter-spacing:0.02em;text-transform:uppercase;color:#f3f1ec;">${esc(issuance ? "Tu licencia ya está en tu cuenta" : t.heading)}</h1>
+  <p style="margin:0 0 26px;font-family:${BODY};font-size:14px;line-height:1.6;color:#a9a69f;">${esc(opts.issuanceIntro ?? t.intro(opts.name))}</p>
   ${opts.isTest ? `<p style="margin:0 0 18px;padding:9px 12px;border-radius:10px;background-color:rgba(255,42,61,0.14);font-family:${BODY};font-size:12px;font-weight:700;color:#f3f1ec;">${esc(t.test)}</p>` : ""}
 
   <!-- el ticket -->
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;background-color:${PAPER};border-radius:14px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;background-color:${PAPER};${issuance ? "" : "border-radius:14px;"}">
+  ${issuance ? ticketEdge("top") : ""}
   <tr><td style="padding:26px 24px 24px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><tr>
       <td>${label(t.software)}</td>
-      <td style="text-align:right;font-family:${BODY};font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${INK};">${esc(t.order)} #${esc(opts.orderNo)}</td>
+      <td style="text-align:right;font-family:${BODY};font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${INK};">${esc(issuance ? "Emisión" : t.order)} #${esc(opts.orderNo)}</td>
     </tr></table>
     <div style="margin:18px 0 4px;font-family:${DISPLAY};font-weight:800;font-size:40px;line-height:0.95;letter-spacing:0.01em;text-transform:uppercase;color:${INK};">${esc(opts.productName)}</div>
-    <div style="margin:10px 0 14px;"><span style="display:inline-block;padding:6px 12px;border-radius:6px;background-color:${RED};font-family:${BODY};font-size:10.5px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#ffffff;">${esc(t.lifetime)}</span></div>
+    <div style="margin:10px 0 14px;"><span style="display:inline-block;padding:6px 12px;border-radius:6px;background-color:${RED};font-family:${BODY};font-size:10.5px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#ffffff;">${esc(issuance ? "Cortesía de Hyro" : t.lifetime)}</span></div>
     <div>${feats}</div>
     <div style="margin:20px -6px;border-top:2px dashed #c4bfb5;"></div>
     ${label(t.license)}
@@ -191,28 +205,49 @@ function layout(opts: {
       ${cell(t.system, "WIN · MAC")}
     </tr></table>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:16px;">${rowsHtml(opts.info)}</table>
+    ${issuance ? "" : `
     <div style="margin:14px 0 10px;border-top:1.5px solid ${INK};"></div>
     ${opts.money.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${rowsHtml(opts.money)}</table>` : ""}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:8px;"><tr>
       <td valign="bottom">${label(t.total)}<div style="margin-top:6px;font-family:${BODY};font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:${MUTED};">USD &nbsp;·&nbsp; <span style="color:${RED};">${esc(t.totalNote)}</span></div></td>
       <td valign="bottom" style="text-align:right;font-family:${DISPLAY};font-weight:800;font-size:40px;line-height:1;color:${INK};">${esc(opts.total)}</td>
     </tr></table>
+    `}
     <div style="margin:22px 0 20px;text-align:center;">
       <a href="${SITE}/cuenta/biblioteca" style="display:block;padding:16px 20px;border-radius:999px;background-color:${INK};color:#f3f1ec;text-decoration:none;font-family:${BODY};font-size:12.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;">${esc(t.button)}</a>
     </div>
     ${barcodeHtml(opts.code)}
     <div style="margin-top:7px;font-family:${BODY};font-size:9.5px;letter-spacing:0.3em;color:${MUTED};">${esc(opts.code)}</div>
   </td></tr>
+  ${issuance ? ticketEdge("bottom") : ""}
   </table>
 
+  ${issuance ? "" : `
   <p style="margin:26px 0 10px;font-family:${BODY};font-size:12px;line-height:1.6;color:#8d8a86;">${esc(t.legal)}</p>
-  <p style="margin:0;font-family:${BODY};font-size:12px;"><a href="${SITE}/legal/terminos" style="color:#b9b6b1;text-decoration:none;">${esc(t.links.split(" · ")[0])}</a> <span style="color:#6b6762;">·</span> <a href="${SITE}/legal/privacidad" style="color:#b9b6b1;text-decoration:none;">${esc(t.links.split(" · ")[1])}</a> <span style="color:#6b6762;">·</span> <a href="${SITE}/legal/reembolsos" style="color:#b9b6b1;text-decoration:none;">${esc(t.links.split(" · ")[2])}</a></p>
+  <p style="margin:0;font-family:${BODY};font-size:12px;"><a href="${SITE}/legal/terminos" style="color:#b9b6b1;text-decoration:none;">${esc(t.links.split(" · ")[0])}</a> <span style="color:#6b6762;">·</span> <a href="${SITE}/legal/privacidad" style="color:#b9b6b1;text-decoration:none;">${esc(t.links.split(" · ")[1])}</a> <span style="color:#6b6762;">·</span> <a href="${SITE}/legal/reembolsos" style="color:#b9b6b1;text-decoration:none;">${esc(t.links.split(" · ")[2])}</a></p>`}
   <p style="margin:34px 0 0;font-family:${BODY};font-size:11px;color:#6b6762;">&copy; ${new Date().getFullYear()} HYRO. ${esc(t.rights)}</p>
 </td></tr>
 </table>
 </div>
 </body>
 </html>`;
+}
+
+export function licenseNotice(productName: string, planId: string, keysCount: number, issueId: string, createdAt: string) {
+  const planName = capitalize(planId);
+  const reference = issueId.slice(0, 8).toUpperCase();
+  const date = new Intl.DateTimeFormat("es-SV", {
+    day: "numeric", month: "short", year: "numeric", timeZone: "America/El_Salvador",
+  }).format(new Date(createdAt));
+  const intro = `Te damos acceso a ${productName} de parte de Hyro Visuals. Ya puedes consultar ${keysCount === 1 ? "tu clave" : "tus claves"} de activación en tu biblioteca.`;
+  return {
+    subject: `${productName} · Licencia emitida · Plan ${planName}`,
+    text: `Tu licencia ya está en tu cuenta\n\n${intro}\n\nPlan: ${planName}\nFecha: ${date}\nClaves: ${keysCount}\nEmisión: #${reference}\n\nIr a mi biblioteca: ${SITE}/cuenta/biblioteca`,
+    html: layout({
+      t: COPY.es, name: "", isTest: false, productName, planName, orderNo: reference, date, keysCount,
+      info: [], money: [], total: "", code: `HV-${reference}`, issuanceIntro: intro,
+    }),
+  };
 }
 
 /** Envía la confirmación de una compra pagada a su dueño. "skipped" si ya salió, no está pagada o falta Resend. */
