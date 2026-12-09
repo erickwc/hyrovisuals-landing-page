@@ -31,7 +31,6 @@ export type Product = {
   version: string;
   /** Ruta relativa a /public, ej. "media/productos/hyro-visuals.jpg". */
   image: string;
-  changelog: string | null;
   hasUnseenVersion: boolean;
   licenses: License[];
 };
@@ -114,7 +113,6 @@ export async function fetchLibrary(): Promise<Product[]> {
         name: p.name,
         version: p.version,
         image: p.image_path,
-        changelog: null,
         hasUnseenVersion: false,
         licenses: [],
       });
@@ -134,7 +132,7 @@ export async function fetchLibrary(): Promise<Product[]> {
 
   const productIds = products.map((p) => p.id);
   const [{ data: versions }, { data: reads }] = await Promise.all([
-    sb.from("product_versions").select("id, product_id, changelog").eq("status", "published").in("product_id", productIds),
+    sb.from("product_versions").select("id, product_id").eq("status", "published").in("product_id", productIds),
     sb.from("product_version_reads").select("product_id, version_id").eq("user_id", userId).in("product_id", productIds),
   ]);
   const versionByProduct = new Map((versions ?? []).map((v) => [v.product_id, v]));
@@ -143,7 +141,6 @@ export async function fetchLibrary(): Promise<Product[]> {
   for (const p of products) {
     const version = versionByProduct.get(p.id);
     if (!version) continue;
-    p.changelog = version.changelog || null;
     p.hasUnseenVersion = readByProduct.get(p.id) !== version.id;
   }
 

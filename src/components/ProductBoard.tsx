@@ -364,13 +364,6 @@ export function ProductBoard({ product }: { product: Product }) {
       )}
       <span className="sr-only" role="status">{!keysAnchor && copiedId ? t.copied : ""}</span>
 
-      {product.changelog && (
-        <details className="lib-news">
-          <summary>{t.changelog}<ArrowDown01 size={18} /></summary>
-          <p>{product.changelog}</p>
-        </details>
-      )}
-
       <button
         type="button"
         className="lib-review"

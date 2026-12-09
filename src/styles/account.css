@@ -396,8 +396,7 @@
 .lib-product__header,
 .lib-install,
 .lib-activation,
-.lib-review,
-.lib-news {
+.lib-review {
   border-radius: 16px;
   background: var(--card);
 }
@@ -485,14 +484,10 @@
 }
 .lib-review__comment,
 .lib-review__instagram,
-.lib-review__notice,
-.lib-news p {
+.lib-review__notice {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.55;
-}
-.lib-news summary:hover {
-  color: var(--red);
 }
 .lib-activation__label {
   display: flex;
@@ -600,9 +595,6 @@
   color: var(--red);
   font-size: 13px;
 }
-.lib-news {
-  padding-inline: var(--product-pad);
-}
 .lib-review {
   display: grid;
   justify-items: start;
@@ -632,9 +624,6 @@
   letter-spacing: 0.015em;
 }
 
-.lib-news summary {
-  font: 500 15px/1.45 var(--body);
-}
 .lib-review__comment,
 .lib-review__instagram,
 .lib-review__notice {
@@ -653,27 +642,6 @@
 }
 .lib-review__rating svg[data-on="false"] {
   color: var(--ink-3);
-}
-.lib-news summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  min-height: 54px;
-  cursor: pointer;
-  list-style: none;
-}
-.lib-news summary::-webkit-details-marker {
-  display: none;
-}
-.lib-news[open] summary svg {
-  transform: rotate(180deg);
-}
-.lib-news p {
-  max-width: 70ch;
-  padding-bottom: 20px;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
 }
 .cuenta .lib-keys-modal {
   max-height: min(460px, calc(100dvh - 16px));
