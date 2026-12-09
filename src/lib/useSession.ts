@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "./supabase";
 import { rememberProfile } from "./landingSession";
 
@@ -9,12 +9,14 @@ export type AccountContext = SessionInfo & { updateProfile: (patch: Partial<Pick
 
 export function useRequireSession() {
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const returnTo = pathname + search;
   const [info, setInfo] = useState<SessionInfo | null>(null);
   const [checked, setChecked] = useState(false);
 
   useEffect(() => {
     if (!supabase) {
-      navigate("/login", { replace: true });
+      navigate("/login", { replace: true, state: { returnTo } });
       return;
     }
     let active = true;
@@ -22,7 +24,7 @@ export function useRequireSession() {
       if (!active) return;
       const session = data.session;
       if (!session) {
-        navigate("/login", { replace: true });
+        navigate("/login", { replace: true, state: { returnTo } });
         return;
       }
       const [{ data: profile }, { data: adminRow }] = await Promise.all([
@@ -44,7 +46,7 @@ export function useRequireSession() {
     return () => {
       active = false;
     };
-  }, [navigate]);
+  }, [navigate, returnTo]);
 
   return { info, checked };
 }

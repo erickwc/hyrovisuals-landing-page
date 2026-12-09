@@ -1,0 +1,5 @@
+[functions.desktop-release]
+verify_jwt = false
+
+[functions.release-email-worker]
+verify_jwt = false

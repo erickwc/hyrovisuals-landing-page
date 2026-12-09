@@ -923,6 +923,13 @@ export async function createProduct(input: { slug: string; name: string; version
 }
 
 export type VersionInstaller = { platform: InstallerPlatform; status: InstallerStatus; size_bytes: number | null };
+export type ReleaseEmailDraft = { subject: string; message: string };
+export type ReleaseEmailStatus = {
+  recipient_count: number;
+  sent_count: number;
+  skipped_count: number;
+  failed_count: number;
+};
 
 export type ProductVersion = {
   id: string;
@@ -933,11 +940,14 @@ export type ProductVersion = {
   created_at: string;
   published_at: string | null;
   installers: VersionInstaller[];
+  release_email_notices?: ReleaseEmailStatus | null;
 };
 
 export async function fetchVersions(productId: string): Promise<ProductVersion[]> {
   const sb = db();
-  const { data: versions, error } = await sb.from("product_versions").select("*").eq("product_id", productId).order("created_at", { ascending: false });
+  const { data: versions, error } = await sb.from("product_versions")
+    .select("*, release_email_notices(recipient_count, sent_count, skipped_count, failed_count)")
+    .eq("product_id", productId).order("created_at", { ascending: false });
   if (error) throw error;
 
   const ids = (versions ?? []).map((v) => v.id);
@@ -1028,9 +1038,11 @@ export async function markInstallerUploaded(versionId: string, platform: Install
   await logAudit("upload_installer", "product_installer", versionId, { platform, sizeBytes });
 }
 
-export async function publishVersion(versionId: string): Promise<ProductVersion> {
+export async function publishVersion(versionId: string, email?: ReleaseEmailDraft): Promise<ProductVersion> {
   const sb = db();
-  const { data, error } = await sb.rpc("admin_publish_version", { p_version_id: versionId });
+  const { data, error } = email
+    ? await sb.rpc("admin_publish_version_with_email", { p_version_id: versionId, p_subject: email.subject, p_message: email.message })
+    : await sb.rpc("admin_publish_version", { p_version_id: versionId });
   if (error) throw error;
   await logAudit("publish_version", "product_version", versionId, { version: (data as ProductVersion).version });
   return { ...(data as ProductVersion), installers: [] };

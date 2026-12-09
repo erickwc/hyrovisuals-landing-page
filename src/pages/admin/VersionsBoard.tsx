@@ -1,4 +1,7 @@
-import { publishVersion, type ProductVersion, type VersionInstaller } from "../../lib/admin-data";
+import { useState } from "react";
+import { Button } from "../../components/Button";
+import { MiniModal } from "../../components/MiniModal";
+import { publishVersion, type ProductVersion, type ReleaseEmailStatus, type VersionInstaller } from "../../lib/admin-data";
 import { formatDateTime } from "./periods";
 
 type Status = "loading" | "ready" | "error";
@@ -41,17 +44,42 @@ function InstallerCell({ installer }: { installer?: VersionInstaller }) {
 
 // Versiones e instaladores de un producto, dentro de su página (debajo de los planes).
 // Se suben con "Actualizar instaladores", en la barra de arriba de la página.
-export function VersionsBoard({ versions, status, onChange }: { versions: ProductVersion[]; status: Status; onChange: () => void }) {
-  const onPublish = async (v: ProductVersion) => {
-    const verb = v.status === "previous" ? "volver a publicar" : "publicar";
-    if (!confirm(`¿Seguro que quieres ${verb} la versión ${v.version}? Quedará disponible para los compradores.`)) return;
+export function VersionsBoard({ versions, status, productName, onChange }: {
+  versions: ProductVersion[]; status: Status; productName: string; onChange: () => void;
+}) {
+  const [selected, select] = useState<ProductVersion | null>(null);
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [notify, setNotify] = useState(true);
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const openPublish = (version: ProductVersion, element: HTMLElement) => {
+    setNotify(version.status !== "previous");
+    setSubject(`${productName} ${version.version} ya está disponible`.slice(0, 150));
+    setMessage((version.changelog.trim() || "Ya puedes descargar el nuevo instalador desde tu biblioteca.").slice(0, 5000));
+    setError("");
+    setAnchor(element);
+    select(version);
+  };
+
+  const onPublish = async () => {
+    if (!selected || busy || (notify && (!subject.trim() || !message.trim()))) return;
+    setBusy(true);
+    setError("");
     try {
-      await publishVersion(v.id);
+      await publishVersion(selected.id, notify ? { subject: subject.trim(), message: message.trim() } : undefined);
+      select(null);
       onChange();
     } catch (err) {
-      alert((err as { message?: string } | null)?.message ?? "No se pudo publicar la versión");
+      setError((err as { message?: string } | null)?.message ?? "No se pudo publicar la versión.");
+    } finally {
+      setBusy(false);
     }
   };
+
+  const hasPending = versions.some(({ release_email_notices: mail }) => mail && pendingEmails(mail) > 0);
 
   return (
     <>
@@ -60,6 +88,7 @@ export function VersionsBoard({ versions, status, onChange }: { versions: Produc
           <p className="board__title">
             Versiones <span className="board__count">{versions.length}</span>
           </p>
+          {hasPending && <Button variant="ghost" size="sm" onClick={onChange}>Actualizar estado del correo</Button>}
         </div>
 
         {status === "loading" && <p className="board__empty">Cargando versiones…</p>}
@@ -103,11 +132,14 @@ export function VersionsBoard({ versions, status, onChange }: { versions: Produc
                       <td>
                         <InstallerCell installer={v.installers.find((i) => i.platform === "macos")} />
                       </td>
-                      <td className={"cell-wrap" + (v.changelog ? "" : " is-muted")}>{v.changelog || "Sin notas"}</td>
+                      <td className={"cell-wrap" + (v.changelog ? "" : " is-muted")}>
+                        {v.changelog || "Sin notas"}
+                        {v.release_email_notices && <div className="admin-field__hint">{emailSummary(v.release_email_notices)}</div>}
+                      </td>
                       <td className="is-muted">{formatDateTime(v.created_at)}</td>
                       <td>
                         {(canPublish || (v.status === "previous" && hasUpload)) && (
-                          <button type="button" className="row-action" onClick={() => onPublish(v)}>
+                          <button type="button" className="row-action" data-mini-trigger onClick={(event) => openPublish(v, event.currentTarget)}>
                             {v.status === "previous" ? "Volver a publicar" : "Publicar"}
                           </button>
                         )}
@@ -120,6 +152,56 @@ export function VersionsBoard({ versions, status, onChange }: { versions: Produc
           </div>
         )}
       </div>
+      <MiniModal
+        open={selected !== null}
+        anchor={anchor}
+        title={selected?.status === "previous" ? `Volver a publicar ${selected.version}` : `Publicar ${selected?.version ?? ""}`}
+        onClose={() => select(null)}
+        locked={busy}
+        wide
+        footer={<>
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => select(null)}>Cancelar</Button>
+          <Button size="sm" loading={busy} disabled={notify && (!subject.trim() || !message.trim())} onClick={() => void onPublish()}>
+            {notify ? "Publicar y avisar" : "Publicar versión"}
+          </Button>
+        </>}
+      >
+        <p className="admin-field__hint">El instalador quedará disponible en la biblioteca de los compradores.</p>
+        {selected?.status !== "previous" && <div className="sp-field">
+          <label><input type="checkbox" checked={notify} onChange={(event) => setNotify(event.target.checked)} /> Avisar por correo</label>
+          <span className="admin-field__hint">Se avisará a las cuentas con licencia activa y suscripción a novedades.</span>
+        </div>}
+        {notify && <>
+          <div className="sp-field">
+            <label htmlFor="release-email-subject">Asunto del correo</label>
+            <div className="sp-field__control admin-field">
+              <input id="release-email-subject" maxLength={150} value={subject} onChange={(event) => setSubject(event.target.value)} />
+            </div>
+          </div>
+          <div className="sp-field">
+            <label htmlFor="release-email-message">Mensaje y novedades</label>
+            <div className="sp-field__control admin-field">
+              <textarea id="release-email-message" rows={6} maxLength={5000} value={message} onChange={(event) => setMessage(event.target.value)} />
+            </div>
+            <span className="admin-field__hint">El mensaje incluirá un botón para abrir la biblioteca de Hyro.</span>
+          </div>
+        </>}
+        {error && <p role="alert" className="admin-field__hint">{error}</p>}
+      </MiniModal>
     </>
   );
+}
+
+function pendingEmails(mail: ReleaseEmailStatus) {
+  return mail.recipient_count - mail.sent_count - mail.skipped_count - mail.failed_count;
+}
+
+function emailSummary(mail: ReleaseEmailStatus): string {
+  if (mail.recipient_count === 0) return "Correo · Sin destinatarios";
+  const queued = pendingEmails(mail);
+  const parts = [`${mail.sent_count} de ${mail.recipient_count} enviados`];
+  if (queued > 0) parts.push(`${queued} pendientes`);
+  if (mail.failed_count) parts.push(`${mail.failed_count} con error`);
+  if (mail.skipped_count) parts.push(`${mail.skipped_count} omitidos`);
+  return `Correo · ${parts.join(" · ")}`;
 }
