@@ -22,10 +22,12 @@ const escape = (value: string) => value.replace(/[&<>"']/g, (char) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
 
 async function deliver(row: Delivery, apiKey: string): Promise<Result> {
-  if (!row.email || !row.unsubscribe_token) return "skipped";
+  if (!row.email) return "skipped";
   if (row.expired || row.attempt > 5) return "failed";
   const retry: Result = row.attempt < 5 ? "retry" : "failed";
-  const unsubscribe = `https://byhyro.com/baja?t=${encodeURIComponent(row.unsubscribe_token)}`;
+  // Keep the payload of older, subscription-based deliveries stable across retries.
+  const unsubscribe = row.unsubscribe_token
+    ? `https://byhyro.com/baja?t=${encodeURIComponent(row.unsubscribe_token)}` : null;
   const title = `${row.product} · ${row.version}`;
   try {
     const response = await fetch("https://api.resend.com/emails", {
@@ -41,17 +43,17 @@ async function deliver(row: Delivery, apiKey: string): Promise<Result> {
         from: FROM,
         to: [row.email],
         subject: row.subject,
-        text: `${title}\n\n${row.message}\n\nIr a mi biblioteca: ${LIBRARY}\n\nDarte de baja de las novedades: ${unsubscribe}`,
+        text: `${title}\n\n${row.message}\n\nIr a mi biblioteca: ${LIBRARY}${unsubscribe ? `\n\nDarte de baja de las novedades: ${unsubscribe}` : ""}`,
         html: `<div style="background:#0b0b0b;color:#f4f2ef;padding:32px 20px;font-family:Arial,sans-serif">
           <div style="max-width:480px;margin:auto">
             <p style="color:#aaa;font-size:12px;text-transform:uppercase">Nueva versión</p>
             <h1 style="font-size:24px">${escape(title)}</h1>
             <p style="font-size:15px;line-height:1.6">${escape(row.message).replace(/\r?\n/g, "<br>")}</p>
             <p><a href="${LIBRARY}" style="display:inline-block;background:#fff;color:#111;padding:12px 20px;border-radius:8px;text-decoration:none">Ir a mi biblioteca</a></p>
-            <p style="margin-top:24px"><a href="${unsubscribe}" style="color:#aaa;font-size:12px">Darte de baja de las novedades</a></p>
+            ${unsubscribe ? `<p style="margin-top:24px"><a href="${unsubscribe}" style="color:#aaa;font-size:12px">Darte de baja de las novedades</a></p>` : ""}
           </div>
         </div>`,
-        headers: { "List-Unsubscribe": `<${unsubscribe}>` },
+        ...(unsubscribe ? { headers: { "List-Unsubscribe": `<${unsubscribe}>` } } : {}),
       }),
     });
     if (response.ok) return "sent";

@@ -169,7 +169,7 @@ export function VersionsBoard({ versions, status, productName, onChange }: {
         <p className="admin-field__hint">El instalador quedará disponible en la biblioteca de los compradores.</p>
         {selected?.status !== "previous" && <div className="sp-field">
           <label><input type="checkbox" checked={notify} onChange={(event) => setNotify(event.target.checked)} /> Avisar por correo</label>
-          <span className="admin-field__hint">Se avisará a las cuentas con licencia activa y suscripción a novedades.</span>
+          <span className="admin-field__hint">Se avisará a los compradores con licencia activa y correo verificado.</span>
         </div>}
         {notify && <>
           <div className="sp-field">

@@ -56,7 +56,10 @@ export function InstallerUploader({
     setUploading(true);
     setError(null);
     try {
-      const draft = await createVersionDraft(productId, version.trim(), changelog);
+      const enteredVersion = version.trim();
+      const normalized = productSlug === "hyro-visuals" && /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(enteredVersion)
+        ? `${enteredVersion}.0` : enteredVersion;
+      const draft = await createVersionDraft(productId, normalized, changelog);
       for (const { platform } of PLATFORMS) {
         const file = files[platform];
         if (!file) continue;
