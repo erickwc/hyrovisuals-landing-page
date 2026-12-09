@@ -403,19 +403,10 @@
 .lib-announce__group ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  margin: 4px 0 0;
+  gap: 2px 12px;
+  margin: 2px 0 0;
   padding: 0;
-  list-style: none;
-}
-.lib-announce__group li {
-  min-width: 0;
-  padding: 2px 9px;
-  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 9%, transparent);
-  font-size: 12px;
-  font-weight: 600;
+  list-style: disc inside;
 }
 
 /* Biblioteca: cabecera, instaladores y activación, y reseña dentro de una ficha compacta. */
