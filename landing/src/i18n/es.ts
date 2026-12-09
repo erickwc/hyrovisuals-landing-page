@@ -1,8 +1,9 @@
+import { GRAPH_COUNT } from '../data/gallery';
 // Textos en español (idioma por defecto, en la raíz del sitio).
 const es = {
   meta: {
     title: 'Hyro Visuals',
-    description: 'Visualizador de audio en tiempo real para Windows y macOS. 40 gráficas que reaccionan a tu música. Pago único, sin suscripciones.',
+    description: `Visualizador de audio en tiempo real para Windows y macOS. ${GRAPH_COUNT} gráficas que reaccionan a tu música. Pago único, sin suscripciones.`,
     locale: 'es_LA',
   },
   a11y: {
@@ -13,7 +14,7 @@ const es = {
     features: 'Funciones', graphs: 'Gráficas', action: 'En acción', reviews: 'Reseñas', faq: 'Preguntas', pricing: 'Adquirir',
     login: 'Iniciar sesión', signup: 'Crear cuenta', account: 'Mi cuenta',
   },
-  ticker: ['Pago único', 'Acceso de por vida', 'Windows y Mac', 'Para productores, DJs y creadores', '40 gráficas de audio'],
+  ticker: ['Pago único', 'Acceso de por vida', 'Windows y Mac', 'Para productores, DJs y creadores', `${GRAPH_COUNT} gráficas de audio`],
   hero: {
     t0: 'No es otro visuals, es', t1a: 'El', t1b: 'mejor', t2: 'de la industria',
     lead: 'Quédate con los mismos visuales de siempre o elige algo que marque la diferencia. Tú decides cómo se ve tu música.',
@@ -24,7 +25,7 @@ const es = {
     live: 'En vivo · 30 fps', caption: 'en vivo, no es un vídeo: los trazos reales de la app',
     // tres datos bajo las gráficas del inicio: [número, qué es, frase, sección a la que lleva]
     items: [
-      ['40', 'gráficas', 'Medidores, espectros y visuales que bailan con tu música.', '#graficas'],
+      [`${GRAPH_COUNT}`, 'gráficas', 'Medidores, espectros y visuales que bailan con tu música.', '#graficas'],
       ['0', 'ventanas tapadas', 'La franja vive arriba y tus apps se acomodan solas debajo.', '#accion'],
       ['1', 'solo pago', 'Licencia de por vida para Windows y Mac. Sin suscripciones.', '#comprar'],
     ] as [string, string, string, string][],
@@ -46,7 +47,7 @@ const es = {
       ['Modo Pantallas', 'Una franja en cada monitor, cada una con sus propias gráficas.'],
       ['Modo individual', 'Un clic y cada gráfica sale a su propia ventana; colócalas donde quieras.'],
       ['Modo cuadrícula', 'Las gráficas se ordenan en filas y llenan toda la ventana.'],
-      ['Espectros y gráficas', '40 gráficas: activa y quita las que quieras; se reparten solas en la franja.'],
+      ['Espectros y gráficas', `${GRAPH_COUNT} gráficas: activa y quita las que quieras; se reparten solas en la franja.`],
       ['Ajustes individuales', 'Cada gráfica tiene sus propios ajustes: color, fondo, sensibilidad, transientes, grosor, velocidad o dirección.'],
       ['Temática', 'Diez temáticas que cambian el carácter de todas las gráficas con un clic.'],
       ['Paleta', 'Doce paletas, o tu propio color principal y secundario.'],
@@ -132,8 +133,8 @@ const es = {
   buy: {
     eyebrow: 'Licencia', t1: 'Adquiérelo', t2: 'hoy',
     lead: 'Pago único y licencia de por vida. Todos los planes incluyen todo: solo cambia la cantidad de claves.',
-    choose: 'Elige tu licencia', feats: ['40 gráficas', 'Windows y macOS', 'Pago único'],
-    incl: ['40 gráficas, de los medidores a las generativas', 'Instaladores para Windows y macOS', 'Actualizaciones de por vida', 'Tus claves y descargas en tu cuenta', 'Sin suscripciones'],
+    choose: 'Elige tu licencia', feats: [`${GRAPH_COUNT} gráficas`, 'Windows y macOS', 'Pago único'],
+    incl: [`${GRAPH_COUNT} gráficas, de los medidores a las generativas`, 'Instaladores para Windows y macOS', 'Actualizaciones de por vida', 'Tus claves y descargas en tu cuenta', 'Sin suscripciones'],
     lifetime: 'De por vida', software: 'Licencia de software', invoiceNo: 'N.º',
     licl: 'Licencia', date: 'Fecha', keysl: 'Claves', os: 'Sistema', total: 'Total', once: 'Pago único',
     cta: 'Comprar ahora', preparing: 'Preparando tu compra…', secure: 'Pago seguro',

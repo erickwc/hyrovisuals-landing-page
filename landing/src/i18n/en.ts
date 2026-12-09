@@ -1,10 +1,11 @@
+import { GRAPH_COUNT } from '../data/gallery';
 import type { Dict } from './es';
 
 // English texts (served under /en/).
 const en: Dict = {
   meta: {
     title: 'Hyro Visuals',
-    description: 'Real-time audio visualizer for Windows and macOS. 40 graphs that react to your music. One-time payment, no subscriptions.',
+    description: `Real-time audio visualizer for Windows and macOS. ${GRAPH_COUNT} graphs that react to your music. One-time payment, no subscriptions.`,
     locale: 'en_US',
   },
   a11y: {
@@ -15,7 +16,7 @@ const en: Dict = {
     features: 'Features', graphs: 'Graphs', action: 'In action', reviews: 'Reviews', faq: 'FAQ', pricing: 'Get it',
     login: 'Log in', signup: 'Sign up', account: 'My account',
   },
-  ticker: ['One-time payment', 'Lifetime access', 'Mac and Windows', 'For producers, DJs and creators', '40 audio graphs'],
+  ticker: ['One-time payment', 'Lifetime access', 'Mac and Windows', 'For producers, DJs and creators', `${GRAPH_COUNT} audio graphs`],
   hero: {
     t0: 'It’s not just another visualizer, it’s', t1a: 'The', t1b: 'best', t2: 'in the industry',
     lead: 'Stick with the same visuals as always or pick something that makes a difference. You decide how your music looks.',
@@ -25,7 +26,7 @@ const en: Dict = {
   feat: {
     live: 'Live · 30 fps', caption: 'live, not a video: the app’s real strokes',
     items: [
-      ['40', 'graphs', 'Meters, spectrums and visuals that dance to your music.', '#graficas'],
+      [`${GRAPH_COUNT}`, 'graphs', 'Meters, spectrums and visuals that dance to your music.', '#graficas'],
       ['0', 'windows covered', 'The strip lives on top and your apps fit themselves below.', '#accion'],
       ['1', 'payment', 'A lifetime license for Windows and Mac. No subscriptions.', '#comprar'],
     ],
@@ -44,7 +45,7 @@ const en: Dict = {
       ['Displays mode', 'A strip on each monitor, each one with its own graphs.'],
       ['Individual mode', 'One click and every graph pops out into its own window; place them wherever you like.'],
       ['Grid mode', 'The graphs line up in rows and fill the whole window.'],
-      ['Spectrums & graphs', '40 graphs: turn on and remove the ones you want; they spread out on their own in the strip.'],
+      ['Spectrums & graphs', `${GRAPH_COUNT} graphs: turn on and remove the ones you want; they spread out on their own in the strip.`],
       ['Per-graph settings', 'Every graph has its own settings: color, background, sensitivity, transients, thickness, speed or direction.'],
       ['Style', 'Ten styles that change the character of every graph in one click.'],
       ['Palette', 'Twelve palettes, or your own primary and secondary color.'],
@@ -126,8 +127,8 @@ const en: Dict = {
   buy: {
     eyebrow: 'License', t1: 'Get it', t2: 'today',
     lead: 'One-time payment, lifetime license. Every plan includes everything: only the number of keys changes.',
-    choose: 'Choose your license', feats: ['40 graphs', 'Windows & macOS', 'One-time payment'],
-    incl: ['40 graphs, from meters to generative visuals', 'Installers for Windows and macOS', 'Lifetime updates', 'Your keys and downloads in your account', 'No subscriptions'],
+    choose: 'Choose your license', feats: [`${GRAPH_COUNT} graphs`, 'Windows & macOS', 'One-time payment'],
+    incl: [`${GRAPH_COUNT} graphs, from meters to generative visuals`, 'Installers for Windows and macOS', 'Lifetime updates', 'Your keys and downloads in your account', 'No subscriptions'],
     lifetime: 'Lifetime', software: 'Software license', invoiceNo: 'No.',
     licl: 'License', date: 'Date', keysl: 'Keys', os: 'System', total: 'Total', once: 'One-time payment',
     cta: 'Buy now', preparing: 'Preparing your checkout…', secure: 'Secure payment',

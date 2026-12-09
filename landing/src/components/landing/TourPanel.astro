@@ -30,7 +30,7 @@ const PALETTES: [string, string, string][] = [
 ];
 const DOTS = ['', '#fd6000', '#58d0df', '#b5f3cc', '#f5cf89', '#c9b6ff', '#62dbef', '#f8b4c7', '#85afff',
   '#ffa47c', '#9420fd', '#77cbd0', '#e89477', '#ed9cb7', '#ffb44f', '#61e3c7', '#f6da94', '#456dbe'];
-// las 40 gráficas como en el selector de la app, en orden alfabético
+// las gráficas como en el selector de la app, en orden alfabético
 const LIST = [
   ...GRAPHS.filter((g) => g[0] !== 'vumodern').map((g) => [g[0], lang === 'en' ? g[3] : g[2]]),
   ['custom', mk.custom],

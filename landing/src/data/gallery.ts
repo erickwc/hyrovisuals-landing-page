@@ -28,22 +28,20 @@ export const GRAPHS: [string, GraphCat, string, string, string, string][] = [
   ['threads', 'wave', 'Hilo', 'Thread', 'Un hilo que fluye con la música y acelera en cada golpe.', 'A thread that flows with the music and speeds up on each hit.'],
   ['prism', 'wave', 'Haz prismático', 'Prism Beam', 'Haz de luz dispersa que toma la forma del volumen.', 'Beam of scattered light shaped by the volume.'],
   ['interference', 'wave', 'Interferencia', 'Interference', 'Dos ondas que interfieren según su fase y amplitud.', 'Two waves interfering by phase and amplitude.'],
-  ['orbit', 'gen', 'Órbita', 'Orbit', 'Geometría generativa que gira y se deforma con la música.', 'Generative geometry that spins and bends with the music.'],
   ['pixels', 'gen', 'Matriz de píxeles', 'Pixel Matrix', 'Campo de píxeles tramados que se elevan con la energía.', 'Field of dithered pixels that rise with the energy.'],
   ['ephemeris', 'gen', 'Efemérides', 'Ephemeris', 'Esfera de referencia con un cuerpo que reacciona al audio.', 'Reference globe with a body that reacts to the audio.'],
   ['pointwave', 'gen', 'Onda de partículas', 'Particle Wave', 'Trama de puntos que ondula con el pulso de la señal.', 'Dot pattern that ripples with the pulse of the signal.'],
   ['storm', 'gen', 'Tormenta', 'Storm', 'Rayos ramificados que estallan con los graves y los golpes.', 'Branching lightning that strikes with bass and hits.'],
   ['granules', 'gen', 'Esfera granular', 'Granular Sphere', 'Esfera de partículas que gira y late con el audio.', 'Sphere of particles that spins and pulses with the audio.'],
-  ['filaments', 'gen', 'Filamentos', 'Filaments', 'Hilos de luz que se mueven con las frecuencias.', 'Threads of light that move with the frequencies.'],
-  ['spikes', 'gen', 'Esfera de picos', 'Spiked Sphere', 'Geometría elástica con picos que responden a golpes y frecuencias.', 'Elastic geometry with spikes that respond to hits and frequencies.'],
   ['sparks', 'gen', 'Destellos', 'Sparkles', 'Puntos intermitentes que siguen la energía y las frecuencias.', 'Blinking dots that follow the energy and frequencies.'],
   ['comet', 'gen', 'Estela de luz', 'Light Trail', 'Una luz viajera que deja rastro según la energía.', 'A traveling light that leaves a trail with the energy.'],
-  ['nebula', 'gen', 'Nebulosa', 'Nebula', 'Partículas densas movidas por graves, medios, agudos y golpes.', 'Dense particles moved by lows, mids, highs and hits.'],
   ['mascot', 'gen', 'Mascota Hyro', 'Hyro Mascot', 'La mascota de Hyro: escucha, sigue el ritmo y reacciona.', 'The Hyro mascot: it listens, follows the beat and reacts.'],
   ['pixelglobe', 'gen', 'Esfera de píxeles', 'Pixel Globe', 'Esfera de píxeles con ondas de luz que laten.', 'Pixel sphere with pulsing waves of light.'],
   ['phasecore', 'gen', 'Núcleo de fase', 'Phase Core', 'Espiral que se pliega en 4D con la energía del audio.', 'Spiral folding in 4D with the energy of the audio.'],
   ['vu', 'meter', 'VU Meter', 'VU Meter', 'Aguja de nivel estéreo con referencia RMS, como un VU de estudio.', 'Stereo level needle with an RMS reference, like a studio VU.'],
 ];
+
+export const GRAPH_COUNT = GRAPHS.length;
 
 export const graphName = (id: string, lang: 'es' | 'en') => {
   const g = GRAPHS.find((x) => x[0] === id);
