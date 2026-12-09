@@ -39,7 +39,7 @@ function AnnouncementBody({ text }: { text: string }) {
             </p>
           )}
           {items.length > 0 && (
-            <ul>{items.map((item, itemIndex) => <li key={itemIndex}><RichText text={item} /></li>)}</ul>
+            <ul role="list">{items.map((item, itemIndex) => <li key={itemIndex}><RichText text={item} /></li>)}</ul>
           )}
         </div>
       ))}
