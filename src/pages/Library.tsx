@@ -9,6 +9,44 @@ import { Megaphone } from "../components/animate-ui/icons/hugeicons/megaphone";
 
 type Status = "loading" | "ready" | "empty" | "error";
 
+function AnnouncementBody({ text }: { text: string }) {
+  const sections: { lines: string[]; items: string[] }[] = [];
+  let section: (typeof sections)[number] = { lines: [], items: [] };
+  for (const rawLine of text.trim().split(/\r?\n/)) {
+    const line = rawLine.trim();
+    const item = /^[-*]\s+(.+)$/.exec(line);
+    if (item) {
+      section.items.push(item[1]);
+    } else if (line) {
+      if (section.items.length) {
+        sections.push(section);
+        section = { lines: [], items: [] };
+      }
+      section.lines.push(line);
+    } else if (section.lines.length && !section.items.length) {
+      section.lines.push("");
+    }
+  }
+  sections.push(section);
+
+  return (
+    <div className="lib-announce__body">
+      {sections.map(({ lines, items }, index) => (
+        <div className="lib-announce__group" key={index}>
+          {lines.length > 0 && (
+            <p className={items.length ? "lib-announce__group-label" : undefined}>
+              <RichText text={lines.join("\n").trim()} />
+            </p>
+          )}
+          {items.length > 0 && (
+            <ul>{items.map((item, itemIndex) => <li key={itemIndex}><RichText text={item} /></li>)}</ul>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Library() {
   const { c } = usePrefs();
   const t = c.dashboard.library;
@@ -41,17 +79,13 @@ export function Library() {
       {announcements.length > 0 && (
         <div className="lib-announce">
           {announcements.map((a) => (
-            <p key={a.id}>
-              <Megaphone size={20} />
-              <span>
-                <b className="lib-announce__title">{a.title}</b>
-                {a.body && (
-                  <span>
-                    <RichText text={a.body} />
-                  </span>
-                )}
-              </span>
-            </p>
+            <article className="lib-announce__card" key={a.id}>
+              <Megaphone size={20} aria-hidden="true" />
+              <div className="lib-announce__content">
+                <h2 className="lib-announce__title">{a.title}</h2>
+                {a.body.trim() && <AnnouncementBody text={a.body} />}
+              </div>
+            </article>
           ))}
         </div>
       )}

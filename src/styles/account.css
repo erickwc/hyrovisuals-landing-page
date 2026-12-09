@@ -358,9 +358,9 @@
   display: grid;
   gap: 10px;
 }
-.lib-announce p {
+.lib-announce__card {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
   padding: 15px 22px;
   border-radius: 16px;
@@ -369,17 +369,44 @@
   font-size: 13px;
   line-height: 1.4;
 }
-.lib-announce svg {
+.lib-announce__card > svg {
   flex: none;
 }
-.lib-announce p > span {
+.lib-announce__content {
+  min-width: 0;
   display: grid;
-  gap: 2px;
+  gap: 6px;
+  overflow-wrap: anywhere;
 }
 .lib-announce__title {
+  margin: 0;
   font-size: 12px;
+  font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+.lib-announce__body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 26px;
+}
+.lib-announce__group {
+  min-width: 0;
+}
+.lib-announce__group p {
+  margin: 0;
+  white-space: pre-line;
+}
+.lib-announce__group-label {
+  font-weight: 600;
+}
+.lib-announce__group ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: disc inside;
 }
 
 /* Biblioteca: cabecera, instaladores y activación, y reseña dentro de una ficha compacta. */
