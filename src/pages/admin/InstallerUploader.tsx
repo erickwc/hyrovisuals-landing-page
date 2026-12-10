@@ -24,6 +24,7 @@ export function InstallerUploader({
   productId,
   productSlug,
   versions,
+  target,
   onClose,
   onUploaded,
 }: {
@@ -31,6 +32,7 @@ export function InstallerUploader({
   productId: string;
   productSlug: string;
   versions: ProductVersion[];
+  target?: { version: ProductVersion; platform: InstallerPlatform; anchor: HTMLElement };
   onClose: () => void;
   onUploaded: () => void;
 }) {
@@ -51,15 +53,16 @@ export function InstallerUploader({
     setError(null);
   }, [open]);
 
-  const enteredVersion = version.trim();
+  const enteredVersion = target?.version.version ?? version.trim();
   const normalized = productSlug === "hyro-visuals" && /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(enteredVersion)
     ? `${enteredVersion}.0` : enteredVersion;
-  const existing = versions.find((item) => item.version === enteredVersion)
+  const existing = target?.version ?? versions.find((item) => item.version === enteredVersion)
     ?? versions.find((item) => item.version === normalized);
   const isUploaded = (platform: InstallerPlatform) => existing?.installers.some(
     (installer) => installer.platform === platform && installer.status === "uploaded",
   );
-  const canUpload = !!enteredVersion && PLATFORMS.some(({ platform }) => files[platform] && !isUploaded(platform)) && !uploading;
+  const platforms = target ? PLATFORMS.filter(({ platform }) => platform === target.platform) : PLATFORMS;
+  const canUpload = !!enteredVersion && platforms.some(({ platform }) => files[platform] && !isUploaded(platform)) && !uploading;
 
   const onUpload = async () => {
     if (!canUpload) return;
@@ -67,7 +70,7 @@ export function InstallerUploader({
     setError(null);
     try {
       const target = await createVersionDraft(productId, existing?.version ?? normalized, changelog);
-      for (const { platform } of PLATFORMS) {
+      for (const { platform } of platforms) {
         const file = files[platform];
         if (!file || isUploaded(platform)) continue;
         if (target.installers.some((installer) => installer.platform === platform && installer.status === "uploaded")) {
@@ -91,9 +94,10 @@ export function InstallerUploader({
   return (
     <MiniModal
       open={open}
-      wide
+      anchor={target?.anchor}
+      wide={!target}
       locked={uploading}
-      title="Actualizar instaladores"
+      title={target ? `Subir instalador de ${platforms[0].label} · ${enteredVersion}` : "Actualizar instaladores"}
       onClose={onClose}
       footer={
         <>
@@ -101,12 +105,12 @@ export function InstallerUploader({
             Cancelar
           </Button>
           <Button size="sm" loading={uploading} disabled={!canUpload} onClick={onUpload}>
-            {uploading ? "Subiendo…" : "Subir instaladores"}
+            {uploading ? "Subiendo…" : target ? "Subir instalador" : "Subir instaladores"}
           </Button>
         </>
       }
     >
-      <div className="sp-field">
+      {!target && <div className="sp-field">
         <label htmlFor="iu-version">Versión</label>
         <div className="sp-field__control admin-field">
           <input id="iu-version" list="iu-versions" placeholder="1.5.0" value={version} disabled={uploading} onChange={(e) => { setVersion(e.target.value); setFiles({}); setProgress({}); }} />
@@ -115,8 +119,8 @@ export function InstallerUploader({
           </datalist>
           <span className="admin-field__hint">Escribe una versión nueva o elige una existente para completar sus instaladores.</span>
         </div>
-      </div>
-      {PLATFORMS.map(({ platform, label, accept }) => (
+      </div>}
+      {platforms.map(({ platform, label, accept }) => (
         <div className="sp-field" key={platform}>
           <label>{label}</label>
           <div className="sp-field__control admin-field">

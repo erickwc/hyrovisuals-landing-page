@@ -346,7 +346,7 @@ export function ProductPage() {
               </div>
             </div>
 
-            <VersionsBoard versions={versions} status={status} productName={product.name} onChange={load} />
+            <VersionsBoard versions={versions} status={status} productName={product.name} productId={product.id} productSlug={product.slug} onChange={load} />
           </>
         )}
       </div>
