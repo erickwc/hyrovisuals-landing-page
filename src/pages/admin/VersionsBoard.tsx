@@ -52,7 +52,7 @@ function InstallerCell({ installer, onUpload }: { installer?: VersionInstaller; 
 export function VersionsBoard({ versions, status, productName, productId, productSlug, onChange }: {
   versions: ProductVersion[]; status: Status; productName: string; productId: string; productSlug: string; onChange: () => void;
 }) {
-  const [uploadTarget, setUploadTarget] = useState<{ version: ProductVersion; platform: InstallerPlatform; anchor: HTMLElement }>();
+  const [uploadTarget, setUploadTarget] = useState<{ version: ProductVersion; platform?: InstallerPlatform; anchor: HTMLElement }>();
   const [selected, select] = useState<ProductVersion | null>(null);
   const [deleting, setDeleting] = useState<ProductVersion | null>(null);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -162,6 +162,12 @@ export function VersionsBoard({ versions, status, productName, productId, produc
                       </td>
                       <td className="is-muted">{formatDateTime(v.created_at)}</td>
                       <td>
+                        {v.status === "draft" && (
+                          <button type="button" className="row-action" data-mini-trigger
+                            onClick={(event) => setUploadTarget({ version: v, anchor: event.currentTarget })}>
+                            Editar
+                          </button>
+                        )}
                         {(canPublish || (v.status === "previous" && hasUpload)) && (
                           <button type="button" className="row-action" data-mini-trigger onClick={(event) => openPublish(v, event.currentTarget)}>
                             {v.status === "previous" ? "Volver a publicar" : "Publicar"}
@@ -197,7 +203,7 @@ export function VersionsBoard({ versions, status, productName, productId, produc
           <Button size="sm" loading={busy} onClick={() => void onDelete()}>Eliminar definitivamente</Button>
         </>}
       >
-        <p>Se eliminará la versión y sus descargas dejarán de estar disponibles. Esta acción es permanente.</p>
+        <p>Se eliminará la versión y se borrarán de Cloudflare sus instaladores de Windows y macOS. Esta acción es permanente.</p>
         {deleting?.status === "published" && <p>Esta es la versión publicada. Podrás publicar otra desde la lista.</p>}
         {error && deleting && <p role="alert" className="form-error">{error}</p>}
       </MiniModal>

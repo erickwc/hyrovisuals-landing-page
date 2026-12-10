@@ -5,6 +5,7 @@ import {
   attachUploadedInstaller,
   requestUploadUrl,
   uploadFileToR2,
+  updateVersionDraftNotes,
   type InstallerPlatform,
   type ProductVersion,
 } from "../../lib/admin-data";
@@ -32,7 +33,7 @@ export function InstallerUploader({
   productId: string;
   productSlug: string;
   versions: ProductVersion[];
-  target?: { version: ProductVersion; platform: InstallerPlatform; anchor: HTMLElement };
+  target?: { version: ProductVersion; platform?: InstallerPlatform; anchor: HTMLElement };
   onClose: () => void;
   onUploaded: () => void;
 }) {
@@ -43,15 +44,17 @@ export function InstallerUploader({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Cada vez que se abre, el formulario empieza vacío.
+  const editing = target !== undefined && target.platform === undefined;
+
+  // Cargar las notas del borrador al abrir el editor.
   useEffect(() => {
     if (!open) return;
     setVersion("");
-    setChangelog("");
+    setChangelog(editing ? target.version.changelog : "");
     setFiles({});
     setProgress({});
     setError(null);
-  }, [open]);
+  }, [open, editing, target]);
 
   const enteredVersion = target?.version.version ?? version.trim();
   const normalized = productSlug === "hyro-visuals" && /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(enteredVersion)
@@ -61,25 +64,26 @@ export function InstallerUploader({
   const isUploaded = (platform: InstallerPlatform) => existing?.installers.some(
     (installer) => installer.platform === platform && installer.status === "uploaded",
   );
-  const platforms = target ? PLATFORMS.filter(({ platform }) => platform === target.platform) : PLATFORMS;
-  const canUpload = !!enteredVersion && platforms.some(({ platform }) => files[platform] && !isUploaded(platform)) && !uploading;
+  const platforms = target?.platform ? PLATFORMS.filter(({ platform }) => platform === target.platform) : PLATFORMS;
+  const canUpload = !!enteredVersion && !uploading && (editing || platforms.some(({ platform }) => files[platform] && !isUploaded(platform)));
 
   const onUpload = async () => {
     if (!canUpload) return;
     setUploading(true);
     setError(null);
     try {
-      const target = await createVersionDraft(productId, existing?.version ?? normalized, changelog);
+      const release = target?.version ?? await createVersionDraft(productId, existing?.version ?? normalized, changelog);
+      if (editing) await updateVersionDraftNotes(release.id, changelog);
       for (const { platform } of platforms) {
         const file = files[platform];
         if (!file || isUploaded(platform)) continue;
-        if (target.installers.some((installer) => installer.platform === platform && installer.status === "uploaded")) {
+        if (release.installers.some((installer) => installer.platform === platform && installer.status === "uploaded")) {
           throw new Error(`Esta versión ya tiene un instalador para ${platform === "windows" ? "Windows" : "macOS"}.`);
         }
-        const key = installerObjectKey(productSlug, target.version, platform, `${crypto.randomUUID()}/${file.name}`);
+        const key = installerObjectKey(productSlug, release.version, platform, `${crypto.randomUUID()}/${file.name}`);
         const uploadUrl = await requestUploadUrl(key);
         await uploadFileToR2(uploadUrl, file, (pct) => setProgress((p) => ({ ...p, [platform]: pct })));
-        await attachUploadedInstaller(target.id, platform, key, file.size);
+        await attachUploadedInstaller(release.id, platform, key, file.size);
         setFiles((selected) => ({ ...selected, [platform]: undefined }));
       }
       onClose();
@@ -95,9 +99,9 @@ export function InstallerUploader({
     <MiniModal
       open={open}
       anchor={target?.anchor}
-      wide={!target}
+      wide={!target || editing}
       locked={uploading}
-      title={target ? `Subir instalador de ${platforms[0].label} · ${enteredVersion}` : "Actualizar instaladores"}
+      title={editing ? `Editar borrador · ${enteredVersion}` : target ? `Subir instalador de ${platforms[0].label} · ${enteredVersion}` : "Actualizar instaladores"}
       onClose={onClose}
       footer={
         <>
@@ -105,7 +109,7 @@ export function InstallerUploader({
             Cancelar
           </Button>
           <Button size="sm" loading={uploading} disabled={!canUpload} onClick={onUpload}>
-            {uploading ? "Subiendo…" : target ? "Subir instalador" : "Subir instaladores"}
+            {editing ? (uploading ? "Guardando…" : "Guardar cambios") : uploading ? "Subiendo…" : target ? "Subir instalador" : "Subir instaladores"}
           </Button>
         </>
       }
@@ -133,7 +137,7 @@ export function InstallerUploader({
           </div>
         </div>
       ))}
-      {!existing && <div className="sp-field">
+      {(editing || !existing) && <div className="sp-field">
         <label htmlFor="iu-notes">Novedades</label>
         <div className="sp-field__control admin-field">
           <textarea

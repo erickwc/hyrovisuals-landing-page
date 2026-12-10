@@ -41,7 +41,7 @@ function r2Config() {
   return { accountId, bucket, accessKeyId, secretAccessKey };
 }
 
-export async function presignR2Url(opts: { method: "PUT" | "GET"; key: string; expiresSeconds: number }): Promise<string> {
+export async function presignR2Url(opts: { method: "PUT" | "GET" | "DELETE"; key: string; expiresSeconds: number }): Promise<string> {
   const { accountId, bucket, accessKeyId, secretAccessKey } = r2Config();
   const host = `${accountId}.r2.cloudflarestorage.com`;
   const region = "auto";

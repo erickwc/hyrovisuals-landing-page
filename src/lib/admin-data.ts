@@ -1070,12 +1070,24 @@ export async function attachUploadedInstaller(versionId: string, platform: Insta
   await logAudit("upload_installer", "product_installer", versionId, { platform, sizeBytes });
 }
 
-export async function deleteVersion(version: ProductVersion): Promise<void> {
+export async function updateVersionDraftNotes(versionId: string, changelog: string): Promise<void> {
   const { data, error } = await db().from("product_versions")
-    .delete().eq("id", version.id).select("id").maybeSingle();
+    .update({ changelog: changelog.trim() }).eq("id", versionId).eq("status", "draft").select("id").maybeSingle();
   if (error) throw error;
-  if (!data) throw new Error("No se pudo eliminar esta versión. Actualiza la lista y revisa tus permisos.");
-  await logAudit("delete_version", "product_version", version.id, { version: version.version });
+  if (!data) throw new Error("La versión ya no está en borrador. Actualiza la lista.");
+  await logAudit("edit_version_notes", "product_version", versionId);
+}
+
+export async function deleteVersion(version: ProductVersion): Promise<void> {
+  const { data, error } = await db().functions.invoke<{ deleted: boolean }>("admin-delete-version", {
+    body: { versionId: version.id },
+  });
+  if (error) {
+    const response = error.context as Response | undefined;
+    const details = await response?.json().catch(() => null);
+    throw new Error(details?.error ?? "No se pudo eliminar la versión. Inténtalo de nuevo.");
+  }
+  if (!data?.deleted) throw new Error("No se pudo confirmar la eliminación de la versión.");
 }
 
 export async function publishVersion(versionId: string, email?: ReleaseEmailDraft): Promise<ProductVersion> {

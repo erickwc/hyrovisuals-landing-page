@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.release-email-worker]
 verify_jwt = false
+
+[functions.admin-delete-version]
+verify_jwt = false
