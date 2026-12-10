@@ -1070,6 +1070,14 @@ export async function attachUploadedInstaller(versionId: string, platform: Insta
   await logAudit("upload_installer", "product_installer", versionId, { platform, sizeBytes });
 }
 
+export async function deleteVersion(version: ProductVersion): Promise<void> {
+  const { data, error } = await db().from("product_versions")
+    .delete().eq("id", version.id).select("id").maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("No se pudo eliminar esta versión. Actualiza la lista y revisa tus permisos.");
+  await logAudit("delete_version", "product_version", version.id, { version: version.version });
+}
+
 export async function publishVersion(versionId: string, email?: ReleaseEmailDraft): Promise<ProductVersion> {
   const sb = db();
   const { data, error } = email

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button } from "../../components/Button";
 import { MiniModal } from "../../components/MiniModal";
-import { publishVersion, type InstallerPlatform, type ProductVersion, type ReleaseEmailStatus, type VersionInstaller } from "../../lib/admin-data";
+import { deleteVersion, publishVersion, type InstallerPlatform, type ProductVersion, type ReleaseEmailStatus, type VersionInstaller } from "../../lib/admin-data";
 import { InstallerUploader } from "./InstallerUploader";
 import { formatDateTime } from "./periods";
 
@@ -54,6 +54,7 @@ export function VersionsBoard({ versions, status, productName, productId, produc
 }) {
   const [uploadTarget, setUploadTarget] = useState<{ version: ProductVersion; platform: InstallerPlatform; anchor: HTMLElement }>();
   const [selected, select] = useState<ProductVersion | null>(null);
+  const [deleting, setDeleting] = useState<ProductVersion | null>(null);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [notify, setNotify] = useState(true);
   const [subject, setSubject] = useState("");
@@ -80,6 +81,21 @@ export function VersionsBoard({ versions, status, productName, productId, produc
       onChange();
     } catch (err) {
       setError((err as { message?: string } | null)?.message ?? "No se pudo publicar la versión.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onDelete = async () => {
+    if (!deleting || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await deleteVersion(deleting);
+      setDeleting(null);
+      onChange();
+    } catch (err) {
+      setError((err as { message?: string } | null)?.message ?? "No se pudo eliminar la versión.");
     } finally {
       setBusy(false);
     }
@@ -151,6 +167,14 @@ export function VersionsBoard({ versions, status, productName, productId, produc
                             {v.status === "previous" ? "Volver a publicar" : "Publicar"}
                           </button>
                         )}
+                        <button type="button" className="row-action" data-mini-trigger
+                          onClick={(event) => {
+                            setError("");
+                            setAnchor(event.currentTarget);
+                            setDeleting(v);
+                          }}>
+                          Eliminar
+                        </button>
                       </td>
                     </tr>
                   );
@@ -162,6 +186,21 @@ export function VersionsBoard({ versions, status, productName, productId, produc
       </div>
       {uploadTarget && <InstallerUploader open target={uploadTarget} productId={productId} productSlug={productSlug}
         versions={versions} onClose={() => setUploadTarget(undefined)} onUploaded={onChange} />}
+      <MiniModal
+        open={deleting !== null}
+        anchor={anchor}
+        title={`Eliminar versión ${deleting?.version ?? ""}`}
+        onClose={() => setDeleting(null)}
+        locked={busy}
+        footer={<>
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => setDeleting(null)}>Cancelar</Button>
+          <Button size="sm" loading={busy} onClick={() => void onDelete()}>Eliminar definitivamente</Button>
+        </>}
+      >
+        <p>Se eliminará la versión y sus descargas dejarán de estar disponibles. Esta acción es permanente.</p>
+        {deleting?.status === "published" && <p>Esta es la versión publicada. Podrás publicar otra desde la lista.</p>}
+        {error && deleting && <p role="alert" className="form-error">{error}</p>}
+      </MiniModal>
       <MiniModal
         open={selected !== null}
         anchor={anchor}
@@ -196,7 +235,7 @@ export function VersionsBoard({ versions, status, productName, productId, produc
             <span className="admin-field__hint">El mensaje incluirá un botón para abrir la biblioteca de Hyro.</span>
           </div>
         </>}
-        {error && <p role="alert" className="admin-field__hint">{error}</p>}
+        {error && selected && <p role="alert" className="admin-field__hint">{error}</p>}
       </MiniModal>
     </>
   );
