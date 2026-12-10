@@ -168,7 +168,7 @@ export function ProductPage() {
                   <Upload01 size={14} />
                   Actualizar instaladores
                 </Button>
-                <InstallerUploader open={uploadOpen} productId={product.id} productSlug={product.slug} onClose={() => setUploadOpen(false)} onUploaded={load} />
+                <InstallerUploader open={uploadOpen} productId={product.id} productSlug={product.slug} versions={versions} onClose={() => setUploadOpen(false)} onUploaded={load} />
               </div>
             </>
           )}

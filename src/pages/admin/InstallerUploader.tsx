@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import {
   createVersionDraft,
   installerObjectKey,
-  markInstallerUploaded,
-  registerInstaller,
+  attachUploadedInstaller,
   requestUploadUrl,
   uploadFileToR2,
   type InstallerPlatform,
+  type ProductVersion,
 } from "../../lib/admin-data";
 import { MiniModal } from "../../components/MiniModal";
 import { Button } from "../../components/Button";
@@ -23,12 +23,14 @@ export function InstallerUploader({
   open,
   productId,
   productSlug,
+  versions,
   onClose,
   onUploaded,
 }: {
   open: boolean;
   productId: string;
   productSlug: string;
+  versions: ProductVersion[];
   onClose: () => void;
   onUploaded: () => void;
 }) {
@@ -49,25 +51,33 @@ export function InstallerUploader({
     setError(null);
   }, [open]);
 
-  const canUpload = version.trim().length > 0 && PLATFORMS.some((p) => files[p.platform]) && !uploading;
+  const enteredVersion = version.trim();
+  const normalized = productSlug === "hyro-visuals" && /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(enteredVersion)
+    ? `${enteredVersion}.0` : enteredVersion;
+  const existing = versions.find((item) => item.version === enteredVersion)
+    ?? versions.find((item) => item.version === normalized);
+  const isUploaded = (platform: InstallerPlatform) => existing?.installers.some(
+    (installer) => installer.platform === platform && installer.status === "uploaded",
+  );
+  const canUpload = !!enteredVersion && PLATFORMS.some(({ platform }) => files[platform] && !isUploaded(platform)) && !uploading;
 
   const onUpload = async () => {
     if (!canUpload) return;
     setUploading(true);
     setError(null);
     try {
-      const enteredVersion = version.trim();
-      const normalized = productSlug === "hyro-visuals" && /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(enteredVersion)
-        ? `${enteredVersion}.0` : enteredVersion;
-      const draft = await createVersionDraft(productId, normalized, changelog);
+      const target = await createVersionDraft(productId, existing?.version ?? normalized, changelog);
       for (const { platform } of PLATFORMS) {
         const file = files[platform];
-        if (!file) continue;
-        const key = installerObjectKey(productSlug, draft.version, platform, file.name);
-        await registerInstaller(draft.id, platform, key);
+        if (!file || isUploaded(platform)) continue;
+        if (target.installers.some((installer) => installer.platform === platform && installer.status === "uploaded")) {
+          throw new Error(`Esta versión ya tiene un instalador para ${platform === "windows" ? "Windows" : "macOS"}.`);
+        }
+        const key = installerObjectKey(productSlug, target.version, platform, `${crypto.randomUUID()}/${file.name}`);
         const uploadUrl = await requestUploadUrl(key);
         await uploadFileToR2(uploadUrl, file, (pct) => setProgress((p) => ({ ...p, [platform]: pct })));
-        await markInstallerUploaded(draft.id, platform, file.size);
+        await attachUploadedInstaller(target.id, platform, key, file.size);
+        setFiles((selected) => ({ ...selected, [platform]: undefined }));
       }
       onClose();
       onUploaded();
@@ -99,23 +109,27 @@ export function InstallerUploader({
       <div className="sp-field">
         <label htmlFor="iu-version">Versión</label>
         <div className="sp-field__control admin-field">
-          <input id="iu-version" placeholder="1.5.0" value={version} disabled={uploading} onChange={(e) => setVersion(e.target.value)} />
+          <input id="iu-version" list="iu-versions" placeholder="1.5.0" value={version} disabled={uploading} onChange={(e) => { setVersion(e.target.value); setFiles({}); setProgress({}); }} />
+          <datalist id="iu-versions">
+            {versions.map((item) => <option key={item.id} value={item.version} />)}
+          </datalist>
+          <span className="admin-field__hint">Escribe una versión nueva o elige una existente para completar sus instaladores.</span>
         </div>
       </div>
       {PLATFORMS.map(({ platform, label, accept }) => (
         <div className="sp-field" key={platform}>
           <label>{label}</label>
           <div className="sp-field__control admin-field">
-            <label className="file-pick" data-has-file={Boolean(files[platform])} aria-disabled={uploading || undefined}>
+            {isUploaded(platform) ? <span className="admin-field__hint">Instalador subido</span> : <label className="file-pick" data-has-file={Boolean(files[platform])} aria-disabled={uploading || undefined}>
               <Upload01 size={14} />
               <span>{files[platform]?.name ?? "Seleccionar archivo"}</span>
-              <input type="file" accept={accept} disabled={uploading} onChange={(e) => setFiles((f) => ({ ...f, [platform]: e.target.files?.[0] }))} />
-            </label>
-            {progress[platform] !== undefined && <span className="admin-field__hint">Subiendo {progress[platform]}%</span>}
+              <input key={existing?.id ?? normalized} type="file" accept={accept} disabled={uploading} onChange={(e) => setFiles((f) => ({ ...f, [platform]: e.target.files?.[0] }))} />
+            </label>}
+            {files[platform] && progress[platform] !== undefined && <span className="admin-field__hint">Subiendo {progress[platform]}%</span>}
           </div>
         </div>
       ))}
-      <div className="sp-field">
+      {!existing && <div className="sp-field">
         <label htmlFor="iu-notes">Novedades</label>
         <div className="sp-field__control admin-field">
           <textarea
@@ -127,7 +141,7 @@ export function InstallerUploader({
             onChange={(e) => setChangelog(e.target.value)}
           />
         </div>
-      </div>
+      </div>}
       {error && <p className="form-error">{error}</p>}
     </MiniModal>
   );

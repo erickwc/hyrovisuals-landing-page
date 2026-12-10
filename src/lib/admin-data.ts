@@ -966,12 +966,25 @@ export async function createVersionDraft(productId: string, version: string, cha
   const { data: userData } = await sb.auth.getUser();
   const { data, error } = await sb
     .from("product_versions")
-    .upsert({ product_id: productId, version, changelog, created_by: userData.user?.id ?? null }, { onConflict: "product_id,version" })
+    .upsert({ product_id: productId, version, changelog, created_by: userData.user?.id ?? null }, {
+      onConflict: "product_id,version", ignoreDuplicates: true,
+    })
     .select("*")
-    .single();
+    .maybeSingle();
   if (error) throw error;
-  await logAudit("create_version_draft", "product_version", data.id, { productId, version });
-  return { ...data, installers: [] };
+  if (data) {
+    await logAudit("create_version_draft", "product_version", data.id, { productId, version });
+    return { ...data, installers: [] };
+  }
+
+  const { data: existing, error: lookupError } = await sb
+    .from("product_versions")
+    .select("*, installers:product_installers(platform, status, size_bytes)")
+    .eq("product_id", productId)
+    .eq("version", version)
+    .single();
+  if (lookupError) throw lookupError;
+  return existing;
 }
 
 // La ruta lleva el producto: dos productos con la misma versión y el mismo nombre de archivo no se pisan en R2.
@@ -1035,6 +1048,25 @@ export async function markInstallerUploaded(versionId: string, platform: Install
     .eq("version_id", versionId)
     .eq("platform", platform);
   if (error) throw error;
+  await logAudit("upload_installer", "product_installer", versionId, { platform, sizeBytes });
+}
+
+// Publish the platform's file metadata only after R2 confirms the upload.
+export async function attachUploadedInstaller(versionId: string, platform: InstallerPlatform, objectKey: string, sizeBytes: number): Promise<void> {
+  const installers = db().from("product_installers");
+  const metadata = { object_key: objectKey, status: "uploaded", size_bytes: sizeBytes, uploaded_at: new Date().toISOString() };
+  const { data, error } = await installers
+    .upsert({ version_id: versionId, platform, ...metadata }, { onConflict: "version_id,platform", ignoreDuplicates: true })
+    .select("id")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) {
+    const { data: updated, error: updateError } = await installers.update(metadata)
+      .eq("version_id", versionId).eq("platform", platform).neq("status", "uploaded")
+      .select("id").maybeSingle();
+    if (updateError) throw updateError;
+    if (!updated) throw new Error("Esta versión ya tiene un instalador subido para esa plataforma.");
+  }
   await logAudit("upload_installer", "product_installer", versionId, { platform, sizeBytes });
 }
 
