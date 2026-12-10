@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Button } from "../../components/Button";
 import { MiniModal } from "../../components/MiniModal";
-import { publishVersion, type ProductVersion, type ReleaseEmailStatus, type VersionInstaller } from "../../lib/admin-data";
+import { publishVersion, type InstallerPlatform, type ProductVersion, type ReleaseEmailStatus, type VersionInstaller } from "../../lib/admin-data";
+import { InstallerUploader } from "./InstallerUploader";
 import { formatDateTime } from "./periods";
 
 type Status = "loading" | "ready" | "error";
@@ -29,8 +30,12 @@ function formatBytes(n: number | null): string {
   return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
 }
 
-function InstallerCell({ installer }: { installer?: VersionInstaller }) {
-  if (!installer) return <span className="is-muted">Sin instalador</span>;
+function InstallerCell({ installer, onUpload }: { installer?: VersionInstaller; onUpload: (anchor: HTMLElement) => void }) {
+  if (installer?.status !== "uploaded") return (
+    <button type="button" className="row-action" data-mini-trigger onClick={(event) => onUpload(event.currentTarget)}>
+      {installer ? "Reintentar subida" : "Sin instalador"}
+    </button>
+  );
   const uploaded = installer.status === "uploaded";
   return (
     <span className="coupon-cell">
@@ -44,9 +49,10 @@ function InstallerCell({ installer }: { installer?: VersionInstaller }) {
 
 // Versiones e instaladores de un producto, dentro de su página (debajo de los planes).
 // Se suben con "Actualizar instaladores", en la barra de arriba de la página.
-export function VersionsBoard({ versions, status, productName, onChange }: {
-  versions: ProductVersion[]; status: Status; productName: string; onChange: () => void;
+export function VersionsBoard({ versions, status, productName, productId, productSlug, onChange }: {
+  versions: ProductVersion[]; status: Status; productName: string; productId: string; productSlug: string; onChange: () => void;
 }) {
+  const [uploadTarget, setUploadTarget] = useState<{ version: ProductVersion; platform: InstallerPlatform; anchor: HTMLElement }>();
   const [selected, select] = useState<ProductVersion | null>(null);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [notify, setNotify] = useState(true);
@@ -127,10 +133,12 @@ export function VersionsBoard({ versions, status, productName, onChange }: {
                         </span>
                       </td>
                       <td>
-                        <InstallerCell installer={v.installers.find((i) => i.platform === "windows")} />
+                        <InstallerCell installer={v.installers.find((i) => i.platform === "windows")}
+                          onUpload={(anchor) => setUploadTarget({ version: v, platform: "windows", anchor })} />
                       </td>
                       <td>
-                        <InstallerCell installer={v.installers.find((i) => i.platform === "macos")} />
+                        <InstallerCell installer={v.installers.find((i) => i.platform === "macos")}
+                          onUpload={(anchor) => setUploadTarget({ version: v, platform: "macos", anchor })} />
                       </td>
                       <td className={"cell-wrap" + (v.changelog ? "" : " is-muted")}>
                         {v.changelog || "Sin notas"}
@@ -152,6 +160,8 @@ export function VersionsBoard({ versions, status, productName, onChange }: {
           </div>
         )}
       </div>
+      {uploadTarget && <InstallerUploader open target={uploadTarget} productId={productId} productSlug={productSlug}
+        versions={versions} onClose={() => setUploadTarget(undefined)} onUploaded={onChange} />}
       <MiniModal
         open={selected !== null}
         anchor={anchor}
