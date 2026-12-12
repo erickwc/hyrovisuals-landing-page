@@ -13,9 +13,9 @@ import { MiniModal } from "../../components/MiniModal";
 import { Button } from "../../components/Button";
 import { Upload01 } from "../../components/animate-ui/icons/hugeicons/upload-01";
 
-const PLATFORMS: { platform: InstallerPlatform; label: string; accept: string }[] = [
-  { platform: "windows", label: "Windows", accept: ".exe,.msi" },
-  { platform: "macos", label: "macOS", accept: ".dmg,.pkg,.zip" },
+const PLATFORMS: { platform: InstallerPlatform; label: string }[] = [
+  { platform: "windows", label: "Windows" },
+  { platform: "macos", label: "macOS" },
 ];
 
 // Mini ventana "Actualizar instaladores": versión, archivos y novedades. Guarda la versión como borrador
@@ -124,14 +124,14 @@ export function InstallerUploader({
           <span className="admin-field__hint">Escribe una versión nueva o elige una existente para completar sus instaladores.</span>
         </div>
       </div>}
-      {platforms.map(({ platform, label, accept }) => (
+      {platforms.map(({ platform, label }) => (
         <div className="sp-field" key={platform}>
           <label>{label}</label>
           <div className="sp-field__control admin-field">
             {isUploaded(platform) ? <span className="admin-field__hint">Instalador subido</span> : <label className="file-pick" data-has-file={Boolean(files[platform])} aria-disabled={uploading || undefined}>
               <Upload01 size={14} />
               <span>{files[platform]?.name ?? "Seleccionar archivo"}</span>
-              <input key={existing?.id ?? normalized} type="file" accept={accept} disabled={uploading} onChange={(e) => setFiles((f) => ({ ...f, [platform]: e.target.files?.[0] }))} />
+              <input key={existing?.id ?? normalized} type="file" disabled={uploading} onChange={(e) => setFiles((f) => ({ ...f, [platform]: e.target.files?.[0] }))} />
             </label>}
             {files[platform] && progress[platform] !== undefined && <span className="admin-field__hint">Subiendo {progress[platform]}%</span>}
           </div>

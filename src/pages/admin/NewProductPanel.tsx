@@ -23,9 +23,9 @@ import { PencilEdit02 } from "../../components/animate-ui/icons/hugeicons/pencil
 import { Button } from "../../components/Button";
 import { Upload01 } from "../../components/animate-ui/icons/hugeicons/upload-01";
 
-const PLATFORMS: { platform: InstallerPlatform; label: string; accept: string }[] = [
-  { platform: "windows", label: "Windows", accept: ".exe,.msi" },
-  { platform: "macos", label: "macOS", accept: ".dmg,.pkg,.zip" },
+const PLATFORMS: { platform: InstallerPlatform; label: string }[] = [
+  { platform: "windows", label: "Windows" },
+  { platform: "macos", label: "macOS" },
 ];
 
 // Todo el producto en un solo proceso: datos, planes e instaladores de la primera versión.
@@ -246,7 +246,7 @@ export function NewProductPanel({ open, onClose, onCreated }: { open: boolean; o
 
       <div className="sp-section">
         <p className="sp-section__title">Instaladores</p>
-        {PLATFORMS.map(({ platform, label, accept }) => (
+        {PLATFORMS.map(({ platform, label }) => (
           <div className="sp-field" key={platform}>
             <label>{label}</label>
             <div className="sp-field__control admin-field">
@@ -255,7 +255,6 @@ export function NewProductPanel({ open, onClose, onCreated }: { open: boolean; o
                 <span>{files[platform]?.name ?? "Seleccionar archivo"}</span>
                 <input
                   type="file"
-                  accept={accept}
                   disabled={saving || uploaded.includes(platform)}
                   onChange={(e) => setFiles((f) => ({ ...f, [platform]: e.target.files?.[0] }))}
                 />
