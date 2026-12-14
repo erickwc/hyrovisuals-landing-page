@@ -6,3 +6,6 @@ verify_jwt = false
 
 [functions.admin-delete-version]
 verify_jwt = false
+
+[functions.admin-replace-installer]
+verify_jwt = false

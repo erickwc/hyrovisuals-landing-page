@@ -19,8 +19,7 @@ const PLATFORMS: { platform: InstallerPlatform; label: string }[] = [
   { platform: "macos-intel", label: "macOS · Intel" },
 ];
 
-// Mini ventana "Actualizar instaladores": versión, archivos y novedades. Guarda la versión como borrador
-// y sube cada archivo a R2; mientras sube no se puede cerrar, para no dejar la versión a medias.
+// Mini ventana para crear/editar una versión o reemplazar un instalador de una versión existente.
 export function InstallerUploader({
   open,
   productId,
@@ -66,7 +65,7 @@ export function InstallerUploader({
     (installer) => installer.platform === platform && installer.status === "uploaded",
   );
   const platforms = target?.platform ? PLATFORMS.filter(({ platform }) => platform === target.platform) : PLATFORMS;
-  const canUpload = !!enteredVersion && !uploading && (editing || platforms.some(({ platform }) => files[platform] && !isUploaded(platform)));
+  const canUpload = !!enteredVersion && !uploading && (editing || platforms.some(({ platform }) => files[platform]));
 
   const onUpload = async () => {
     if (!canUpload) return;
@@ -77,10 +76,7 @@ export function InstallerUploader({
       if (editing) await updateVersionDraftNotes(release.id, changelog);
       for (const { platform } of platforms) {
         const file = files[platform];
-        if (!file || isUploaded(platform)) continue;
-        if (release.installers.some((installer) => installer.platform === platform && installer.status === "uploaded")) {
-          throw new Error(`Esta versión ya tiene un instalador para ${platform === "windows" ? "Windows" : "macOS"}.`);
-        }
+        if (!file) continue;
         const key = installerObjectKey(productSlug, release.version, platform, `${crypto.randomUUID()}/${file.name}`);
         const uploadUrl = await requestUploadUrl(key);
         await uploadFileToR2(uploadUrl, file, (pct) => setProgress((p) => ({ ...p, [platform]: pct })));
@@ -129,11 +125,11 @@ export function InstallerUploader({
         <div className="sp-field" key={platform}>
           <label>{label}</label>
           <div className="sp-field__control admin-field">
-            {isUploaded(platform) ? <span className="admin-field__hint">Instalador subido</span> : <label className="file-pick" data-has-file={Boolean(files[platform])} aria-disabled={uploading || undefined}>
+            <label className="file-pick" data-has-file={Boolean(files[platform])} aria-disabled={uploading || undefined}>
               <Upload01 size={14} />
-              <span>{files[platform]?.name ?? "Seleccionar archivo"}</span>
+              <span>{files[platform]?.name ?? (isUploaded(platform) ? "Reemplazar instalador" : "Seleccionar archivo")}</span>
               <input key={existing?.id ?? normalized} type="file" disabled={uploading} onChange={(e) => setFiles((f) => ({ ...f, [platform]: e.target.files?.[0] }))} />
-            </label>}
+            </label>
             {files[platform] && progress[platform] !== undefined && <span className="admin-field__hint">Subiendo {progress[platform]}%</span>}
           </div>
         </div>

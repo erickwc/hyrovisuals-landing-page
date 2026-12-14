@@ -1053,21 +1053,10 @@ export async function markInstallerUploaded(versionId: string, platform: Install
 
 // Publish the platform's file metadata only after R2 confirms the upload.
 export async function attachUploadedInstaller(versionId: string, platform: InstallerPlatform, objectKey: string, sizeBytes: number): Promise<void> {
-  const installers = db().from("product_installers");
-  const metadata = { object_key: objectKey, status: "uploaded", size_bytes: sizeBytes, uploaded_at: new Date().toISOString() };
-  const { data, error } = await installers
-    .upsert({ version_id: versionId, platform, ...metadata }, { onConflict: "version_id,platform", ignoreDuplicates: true })
-    .select("id")
-    .maybeSingle();
-  if (error) throw error;
-  if (!data) {
-    const { data: updated, error: updateError } = await installers.update(metadata)
-      .eq("version_id", versionId).eq("platform", platform).neq("status", "uploaded")
-      .select("id").maybeSingle();
-    if (updateError) throw updateError;
-    if (!updated) throw new Error("Esta versión ya tiene un instalador subido para esa plataforma.");
-  }
-  await logAudit("upload_installer", "product_installer", versionId, { platform, sizeBytes });
+  const { data, error } = await db().functions.invoke<{ error?: string }>("admin-replace-installer", {
+    body: { versionId, platform, objectKey, sizeBytes },
+  });
+  if (error || data?.error) throw new Error(data?.error || error?.message || "No se pudo guardar el instalador.");
 }
 
 export async function updateVersionDraftNotes(versionId: string, changelog: string): Promise<void> {

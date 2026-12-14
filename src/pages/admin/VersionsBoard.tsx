@@ -36,13 +36,12 @@ function InstallerCell({ installer, onUpload }: { installer?: VersionInstaller; 
       {installer ? "Reintentar subida" : "Sin instalador"}
     </button>
   );
-  const uploaded = installer.status === "uploaded";
   return (
     <span className="coupon-cell">
-      <span className="status-pill" data-status={uploaded ? "paid" : "pending"}>
-        {uploaded ? "Subido" : "Pendiente"}
-      </span>
-      {uploaded && <span>{formatBytes(installer.size_bytes)}</span>}
+      <span className="status-pill" data-status="paid">Subido</span>
+      <span>{formatBytes(installer.size_bytes)}</span>
+      <button type="button" className="row-action" data-mini-trigger aria-label="Reemplazar instalador"
+        onClick={(event) => onUpload(event.currentTarget)}>Reemplazar</button>
     </span>
   );
 }
