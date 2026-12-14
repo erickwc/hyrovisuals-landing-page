@@ -25,7 +25,8 @@ import { Upload01 } from "../../components/animate-ui/icons/hugeicons/upload-01"
 
 const PLATFORMS: { platform: InstallerPlatform; label: string }[] = [
   { platform: "windows", label: "Windows" },
-  { platform: "macos", label: "macOS" },
+  { platform: "macos", label: "macOS · Apple Silicon (chip M)" },
+  { platform: "macos-intel", label: "macOS · Intel" },
 ];
 
 // Todo el producto en un solo proceso: datos, planes e instaladores de la primera versión.

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { usePrefs } from "../lib/prefs";
 import { asset } from "../lib/asset";
 import { fetchDownloadUrl, fetchReview, markVersionSeen, platformName, releaseActivation } from "../lib/account-data";
-import type { License, Platform, Product, Review } from "../lib/account-data";
+import type { DownloadPlatform, License, Platform, Product, Review } from "../lib/account-data";
 import { Button } from "./Button";
 import { MiniModal } from "./MiniModal";
 import { AppleIcon, WindowsIcon } from "./HugeIcons";
@@ -25,7 +25,8 @@ export function ProductBoard({ product }: { product: Product }) {
   const t = c.dashboard.product;
 
   const [photoFailed, setPhotoFailed] = useState(false);
-  const [downloading, setDownloading] = useState<"windows" | "mac" | null>(null);
+  const [downloading, setDownloading] = useState<DownloadPlatform | null>(null);
+  const [macAnchor, setMacAnchor] = useState<HTMLButtonElement | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [shownPrimaryId, setShownPrimaryId] = useState<string | null>(null);
   const [shownModalId, setShownModalId] = useState<string | null>(null);
@@ -73,11 +74,12 @@ export function ProductBoard({ product }: { product: Product }) {
     return () => clearTimeout(id);
   }, [reviewNotice]);
 
-  const onDownload = async (platform: "windows" | "mac") => {
+  const onDownload = async (platform: DownloadPlatform) => {
     setDownloading(platform);
     setDownloadError(null);
     try {
       window.location.href = await fetchDownloadUrl(product.id, platform);
+      setMacAnchor(null);
     } catch (err) {
       setDownloadError(err instanceof Error ? err.message : "No se pudo generar el enlace de descarga");
     } finally {
@@ -259,7 +261,15 @@ export function ProductBoard({ product }: { product: Product }) {
                   variant="soft"
                   size="sm"
                   aria-label={platform === "windows" ? t.downloadWindows : t.downloadMac}
-                  onClick={() => onDownload(platform)}
+                  data-mini-trigger={platform === "mac" ? true : undefined}
+                  aria-haspopup={platform === "mac" ? "dialog" : undefined}
+                  aria-expanded={platform === "mac" ? macAnchor !== null : undefined}
+                  onClick={(event) => {
+                    if (platform === "windows") { void onDownload(platform); return; }
+                    setDownloadError(null);
+                    const anchor = event.currentTarget;
+                    setMacAnchor((current) => current ? null : anchor);
+                  }}
                   loading={downloading === platform}
                   disabled={downloading !== null}
                 >
@@ -269,7 +279,17 @@ export function ProductBoard({ product }: { product: Product }) {
               );
             })}
           </div>
-          {downloadError && <p className="auth__msg" data-tone="error" role="alert">{downloadError}</p>}
+          <MiniModal open={macAnchor !== null} anchor={macAnchor} align="start"
+            title={t.macArchitecture} locked={downloading !== null} onClose={() => setMacAnchor(null)}>
+            <div className="lib-install__buttons">
+              <Button variant="soft" size="sm" loading={downloading === "mac"} disabled={downloading !== null}
+                onClick={() => void onDownload("mac")}>{t.macAppleSilicon}</Button>
+              <Button variant="soft" size="sm" loading={downloading === "mac-intel"} disabled={downloading !== null}
+                onClick={() => void onDownload("mac-intel")}>{t.macIntel}</Button>
+            </div>
+            {downloadError && macAnchor && <p className="auth__msg" data-tone="error" role="alert">{downloadError}</p>}
+          </MiniModal>
+          {downloadError && !macAnchor && <p className="auth__msg" data-tone="error" role="alert">{downloadError}</p>}
         </section>
 
         {primaryKey && (

@@ -2,6 +2,7 @@ import type { PlanId } from "../data/content";
 import { supabase } from "./supabase";
 
 export type Platform = "windows" | "mac";
+export type DownloadPlatform = Platform | "mac-intel";
 
 export type Activation = {
   id: string;
@@ -153,11 +154,15 @@ export async function releaseActivation(activationId: string): Promise<void> {
   if (error) throw new Error(error.message.includes("release_limit") ? "release_limit" : error.message);
 }
 
-export async function fetchDownloadUrl(productId: string, platform: Platform): Promise<string> {
-  const r2Platform = platform === "mac" ? "macos" : "windows";
+export async function fetchDownloadUrl(productId: string, platform: DownloadPlatform): Promise<string> {
+  const r2Platform = platform === "mac" ? "macos" : platform === "mac-intel" ? "macos-intel" : "windows";
   const { data, error } = await db().functions.invoke<{ downloadUrl?: string; error?: string }>("r2-download-url", {
     body: { productId, platform: r2Platform },
   });
+  if (error && "context" in error && error.context instanceof Response) {
+    const body = await error.context.clone().json().catch(() => null);
+    if (typeof body?.error === "string") throw new Error(body.error);
+  }
   if (error || !data?.downloadUrl) throw new Error(data?.error || error?.message || "No se pudo generar el enlace de descarga");
   return data.downloadUrl;
 }

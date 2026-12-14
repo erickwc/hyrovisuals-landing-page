@@ -15,7 +15,8 @@ import { Upload01 } from "../../components/animate-ui/icons/hugeicons/upload-01"
 
 const PLATFORMS: { platform: InstallerPlatform; label: string }[] = [
   { platform: "windows", label: "Windows" },
-  { platform: "macos", label: "macOS" },
+  { platform: "macos", label: "macOS · Apple Silicon (chip M)" },
+  { platform: "macos-intel", label: "macOS · Intel" },
 ];
 
 // Mini ventana "Actualizar instaladores": versión, archivos y novedades. Guarda la versión como borrador

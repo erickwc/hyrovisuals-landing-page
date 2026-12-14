@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
     if (!user?.id) return json({ error: "No autenticado" }, 401);
 
     const { productId, platform } = await req.json();
-    if (!productId || (platform !== "windows" && platform !== "macos")) return json({ error: "Falta productId o platform inválida" }, 400);
+    if (!productId || (platform !== "windows" && platform !== "macos" && platform !== "macos-intel")) return json({ error: "Falta productId o platform inválida" }, 400);
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, secretKey);
 

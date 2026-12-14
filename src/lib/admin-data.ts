@@ -898,7 +898,7 @@ export async function setCouponActive(id: string, active: boolean): Promise<void
 // versiones y actualizaciones (instaladores en Cloudflare R2)
 // ---------------------------------------------------------------------------
 
-export type InstallerPlatform = "windows" | "macos";
+export type InstallerPlatform = "windows" | "macos" | "macos-intel";
 export type InstallerStatus = "pending" | "uploaded" | "failed";
 export type VersionStatus = "draft" | "ready" | "published" | "previous" | "failed";
 

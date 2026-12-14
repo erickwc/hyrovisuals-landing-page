@@ -123,7 +123,8 @@ export function VersionsBoard({ versions, status, productName, productId, produc
                   <th>Versión</th>
                   <th>Estado</th>
                   <th>Windows</th>
-                  <th>macOS</th>
+                  <th>macOS · Chip M</th>
+                  <th>macOS · Intel</th>
                   <th>Novedades</th>
                   <th>Creada</th>
                   <th aria-label="Acciones" />
@@ -132,7 +133,7 @@ export function VersionsBoard({ versions, status, productName, productId, produc
               <tbody>
                 {versions.length === 0 && (
                   <tr className="row-empty">
-                    <td colSpan={7}>Todavía no hay versiones. Sube la primera con Actualizar instaladores.</td>
+                    <td colSpan={8}>Todavía no hay versiones. Sube la primera con Actualizar instaladores.</td>
                   </tr>
                 )}
                 {versions.map((v) => {
@@ -155,6 +156,10 @@ export function VersionsBoard({ versions, status, productName, productId, produc
                       <td>
                         <InstallerCell installer={v.installers.find((i) => i.platform === "macos")}
                           onUpload={(anchor) => setUploadTarget({ version: v, platform: "macos", anchor })} />
+                      </td>
+                      <td>
+                        <InstallerCell installer={v.installers.find((i) => i.platform === "macos-intel")}
+                          onUpload={(anchor) => setUploadTarget({ version: v, platform: "macos-intel", anchor })} />
                       </td>
                       <td className={"cell-wrap" + (v.changelog ? "" : " is-muted")}>
                         {v.changelog || "Sin notas"}
