@@ -72,6 +72,8 @@ export function InstallerUploader({
     setUploading(true);
     setError(null);
     try {
+      const emptyFile = platforms.find(({ platform }) => files[platform]?.size === 0);
+      if (emptyFile) throw new Error(`El archivo de ${emptyFile.label} está vacío. Selecciona un instalador válido.`);
       const release = target?.version ?? await createVersionDraft(productId, existing?.version ?? normalized, changelog);
       if (editing) await updateVersionDraftNotes(release.id, changelog);
       for (const { platform } of platforms) {

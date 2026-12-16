@@ -27,6 +27,7 @@ const VERSION_TONE: Record<ProductVersion["status"], string> = {
 function formatBytes(n: number | null): string {
   if (!n) return "—";
   const mb = n / (1024 * 1024);
+  if (mb < 0.1) return "<0.1 MB";
   return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
 }
 
