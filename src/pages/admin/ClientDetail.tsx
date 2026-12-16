@@ -194,9 +194,9 @@ export function ClientDetail() {
                           </td>
                           <td className="is-num">{formatMoney(Number(p.amount))}</td>
                           <td>
-                            {p.coupons?.code ? (
+                            {(p.coupon_code_snapshot ?? p.coupons?.code) ? (
                               <span className="coupon-cell">
-                                <b>{p.coupons.code}</b>
+                                <b>{p.coupon_code_snapshot ?? p.coupons?.code}</b>
                                 {p.discount_amount ? <span>−{formatMoney(Number(p.discount_amount))}</span> : null}
                               </span>
                             ) : (

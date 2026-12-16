@@ -37,7 +37,7 @@ function cellText(r: RecentRow, col: Exclude<SearchColumn, "all">): string {
   if (col === "client") return r.profiles?.email ?? "";
   if (col === "plan") return r.plan_id;
   if (col === "amount") return `${formatMoney(Number(r.amount))} ${r.amount}`;
-  if (col === "discount") return r.coupons?.code ?? "";
+  if (col === "discount") return r.coupon_code_snapshot ?? r.coupons?.code ?? "";
   if (col === "status") return `${STATUS_LABEL[r.status] ?? ""} ${r.status}`;
   return `${formatDate(r.created_at)} ${formatTime(r.created_at)}`;
 }
@@ -281,9 +281,9 @@ export function Overview() {
                           </td>
                           <td className="is-num">{formatMoney(Number(row.amount))}</td>
                           <td>
-                            {row.coupons?.code ? (
+                            {(row.coupon_code_snapshot ?? row.coupons?.code) ? (
                               <span className="coupon-cell">
-                                <b>{row.coupons.code}</b>
+                                <b>{row.coupon_code_snapshot ?? row.coupons?.code}</b>
                                 {row.discount_amount ? <span>−{formatMoney(Number(row.discount_amount))}</span> : null}
                               </span>
                             ) : (

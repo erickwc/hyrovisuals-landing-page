@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createCoupon, fetchCoupons, fetchPlans, fetchProductOptions, setCouponActive, type AdminPlan, type Coupon, type CouponInput, type ProductOption } from "../../lib/admin-data";
+import { createCoupon, deleteCoupon, fetchCoupons, fetchPlans, fetchProductOptions, setCouponActive, updateCoupon, type AdminPlan, type Coupon, type CouponInput, type ProductOption } from "../../lib/admin-data";
 import { SelectField } from "./SelectField";
 import { formatMoney } from "./periods";
 import { Pager, TableSearch, formatDay } from "./shared";
@@ -10,6 +10,9 @@ import { Tag } from "../../components/animate-ui/icons/hugeicons/tag";
 import { ShoppingCart } from "../../components/animate-ui/icons/hugeicons/shopping-cart";
 import { Trophy } from "../../components/animate-ui/icons/hugeicons/trophy";
 import { Hourglass } from "../../components/animate-ui/icons/hugeicons/hourglass";
+import { AnimateIcon } from "../../components/animate-ui/icons/icon";
+import { PencilEdit02 } from "../../components/animate-ui/icons/hugeicons/pencil-edit-02";
+import { Delete02 } from "../../components/animate-ui/icons/hugeicons/delete-02";
 
 type Status = "loading" | "ready" | "error";
 const PAGE_SIZE = 12;
@@ -33,9 +36,14 @@ export function Coupons() {
   const [plans, setPlans] = useState<AdminPlan[]>([]);
   const [status, setStatus] = useState<Status>("loading");
   const [showForm, setShowForm] = useState(false);
+  const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
+  const [formAnchor, setFormAnchor] = useState<HTMLElement | null>(null);
   const [form, setForm] = useState<CouponInput>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<{ coupon: Coupon; anchor: HTMLElement } | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
@@ -82,12 +90,13 @@ export function Coupons() {
     setSaving(true);
     setFormError(null);
     try {
-      await createCoupon(form);
-      setShowForm(false);
+      if (editingCoupon) await updateCoupon(editingCoupon.id, form);
+      else await createCoupon(form);
+      closeForm();
       setForm(EMPTY_FORM);
       load();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "No se pudo crear el cupón");
+      setFormError(err instanceof Error ? err.message : "No se pudo guardar el cupón");
     } finally {
       setSaving(false);
     }
@@ -96,6 +105,51 @@ export function Coupons() {
   const onToggle = async (c: Coupon) => {
     await setCouponActive(c.id, !c.active);
     load();
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingCoupon(null);
+    setFormAnchor(null);
+    setFormError(null);
+  };
+
+  const openEdit = (coupon: Coupon, anchor: HTMLElement) => {
+    setDeleting(null);
+    setFormAnchor(anchor);
+    setEditingCoupon(coupon);
+    setForm({
+      code: coupon.code,
+      discountType: coupon.discount_type,
+      discountValue: Number(coupon.discount_value),
+      productId: coupon.product_id,
+      planId: coupon.plan_id,
+      maxUses: coupon.max_uses,
+      expiresAt: coupon.expires_at ? coupon.expires_at.slice(0, 10) : null,
+    });
+    setFormError(null);
+    setShowForm(true);
+  };
+
+  const askDelete = (coupon: Coupon, anchor: HTMLElement) => {
+    closeForm();
+    setDeleteError(null);
+    setDeleting({ coupon, anchor });
+  };
+
+  const onDelete = async () => {
+    if (!deleting || removing) return;
+    setRemoving(true);
+    setDeleteError(null);
+    try {
+      await deleteCoupon(deleting.coupon.id);
+      setDeleting(null);
+      load();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "No se pudo eliminar el cupón. Intenta otra vez.");
+    } finally {
+      setRemoving(false);
+    }
   };
 
   const usable = rows.filter((c) => couponState(c).label === "Activo").length;
@@ -165,6 +219,8 @@ export function Coupons() {
                   onClick={() => {
                     if (saving) return;
                     if (!showForm) {
+                      setEditingCoupon(null);
+                      setFormAnchor(null);
                       setForm(EMPTY_FORM);
                       setFormError(null);
                     }
@@ -176,17 +232,18 @@ export function Coupons() {
                 </Button>
                 <MiniModal
                   open={showForm}
+                  anchor={editingCoupon ? formAnchor : undefined}
                   wide
-                  title="Nuevo cupón"
-                  onClose={() => setShowForm(false)}
+                  title={editingCoupon ? `Editar cupón · ${editingCoupon.code}` : "Nuevo cupón"}
+                  onClose={closeForm}
                   locked={saving}
                   footer={
                     <>
-                      <Button variant="ghost" size="sm" onClick={() => setShowForm(false)} disabled={saving}>
+                      <Button variant="ghost" size="sm" onClick={closeForm} disabled={saving}>
                         Cancelar
                       </Button>
                       <Button size="sm" loading={saving} disabled={!form.code.trim() || form.discountValue <= 0} onClick={onCreate}>
-                        {saving ? "Guardando…" : "Crear cupón"}
+                        {saving ? "Guardando…" : editingCoupon ? "Guardar cambios" : "Crear cupón"}
                       </Button>
                     </>
                   }
@@ -316,9 +373,24 @@ export function Coupons() {
                           </span>
                         </td>
                         <td>
-                          <button type="button" className="row-action" onClick={() => onToggle(c)}>
-                            {c.active ? "Desactivar" : "Activar"}
-                          </button>
+                          <div className="row-actions row-actions--end">
+                            <AnimateIcon animateOnHover asChild>
+                              <button type="button" className="icon-btn" data-mini-trigger aria-label={`Editar cupón ${c.code}`} title="Editar"
+                                onClick={(event) => openEdit(c, event.currentTarget)}>
+                                <PencilEdit02 size={14} />
+                              </button>
+                            </AnimateIcon>
+                            <AnimateIcon animateOnHover asChild>
+                              <button type="button" className="icon-btn" data-mini-trigger aria-label={`Eliminar cupón ${c.code}`}
+                                aria-expanded={deleting?.coupon.id === c.id} title="Eliminar"
+                                onClick={(event) => askDelete(c, event.currentTarget)}>
+                                <Delete02 size={14} />
+                              </button>
+                            </AnimateIcon>
+                            <button type="button" className="row-action" onClick={() => onToggle(c)}>
+                              {c.active ? "Desactivar" : "Activar"}
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -329,6 +401,25 @@ export function Coupons() {
           )}
         </div>
       </div>
+      <MiniModal
+        open={!!deleting}
+        anchor={deleting?.anchor}
+        onClose={() => setDeleting(null)}
+        locked={removing}
+        title="Eliminar cupón"
+        className="mini-modal--sm"
+        footer={
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setDeleting(null)} disabled={removing}>Cancelar</Button>
+            <Button size="sm" loading={removing} onClick={() => void onDelete()}>
+              {removing ? "Eliminando…" : "Eliminar"}
+            </Button>
+          </>
+        }
+      >
+        <p>Se eliminará «{deleting?.coupon.code}». El código y el descuento de compras anteriores se conservarán en su historial.</p>
+        {deleteError && <p className="mini-modal__error" role="alert">{deleteError}</p>}
+      </MiniModal>
     </div>
   );
 }

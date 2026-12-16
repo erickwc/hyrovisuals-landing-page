@@ -32,7 +32,7 @@ function cellText(r: SaleRow, col: Exclude<SearchColumn, "all">): string {
   if (col === "client") return r.profiles?.email ?? "";
   if (col === "plan") return r.plan_id;
   if (col === "provider") return r.provider ?? "";
-  if (col === "discount") return r.coupons?.code ?? "";
+  if (col === "discount") return r.coupon_code_snapshot ?? r.coupons?.code ?? "";
   return r.id;
 }
 
@@ -46,7 +46,7 @@ function toCsv(rows: SaleRow[]): string {
       r.plan_id,
       r.provider ?? "",
       r.amount,
-      r.coupons?.code ?? "",
+      r.coupon_code_snapshot ?? r.coupons?.code ?? "",
       r.discount_amount ?? "",
       r.fee_amount ?? "",
       r.net_amount ?? "",
@@ -104,7 +104,7 @@ export function Sales() {
       fees: add(paid.map((r) => r.fee_amount)),
       net: add(paid.map((r) => r.net_amount)),
       discounts: add(paid.map((r) => r.discount_amount)),
-      withCoupon: paid.filter((r) => r.coupon_id).length,
+      withCoupon: paid.filter((r) => r.coupon_id || r.coupon_code_snapshot).length,
     };
   }, [filtered]);
 
@@ -272,9 +272,9 @@ export function Sales() {
                           <td className={row.provider ? "" : "is-muted"}>{row.provider ? capitalize(row.provider) : "Sin cobro"}</td>
                           <td className="is-num">{formatMoney(Number(row.amount))}</td>
                           <td>
-                            {row.coupons?.code ? (
+                            {(row.coupon_code_snapshot ?? row.coupons?.code) ? (
                               <span className="coupon-cell">
-                                <b>{row.coupons.code}</b>
+                                <b>{row.coupon_code_snapshot ?? row.coupons?.code}</b>
                                 {row.discount_amount ? <span>−{formatMoney(Number(row.discount_amount))}</span> : null}
                               </span>
                             ) : (

@@ -36,6 +36,7 @@ type RawPurchase = {
   activated_at?: string | null;
   settlements: { status: string } | null;
   coupon_id: string | null;
+  coupon_code_snapshot: string | null;
   discount_amount: number | null;
   coupons: { code: string } | null;
 };
@@ -44,7 +45,7 @@ type RawPurchase = {
 // incrustar profiles(email) automáticamente (no hay llave foránea entre esas dos tablas).
 // Se consulta profiles aparte y se mezcla en el cliente.
 const PURCHASE_SELECT =
-  "id, created_at, paid_at, amount, fee_amount, net_amount, status, provider, plan_id, settlement_id, user_id, buyer_email, coupon_id, discount_amount, settlements(status), coupons(code)";
+  "id, created_at, paid_at, amount, fee_amount, net_amount, status, provider, plan_id, settlement_id, user_id, buyer_email, coupon_id, coupon_code_snapshot, discount_amount, settlements(status), coupons(code)";
 
 export type ClientInfo = { email: string; avatar_url?: string | null; name?: string | null };
 
@@ -886,6 +887,34 @@ export async function createCoupon(input: CouponInput): Promise<Coupon> {
   if (error) throw error;
   await logAudit("create_coupon", "coupon", data.id, input);
   return data;
+}
+
+export async function updateCoupon(id: string, input: CouponInput): Promise<Coupon> {
+  const { data, error } = await db()
+    .from("coupons")
+    .update({
+      code: input.code.trim().toUpperCase(),
+      discount_type: input.discountType,
+      discount_value: input.discountValue,
+      product_id: input.productId,
+      plan_id: input.productId ? input.planId : null,
+      max_uses: input.maxUses,
+      expires_at: input.expiresAt,
+    })
+    .eq("id", id)
+    .select("*")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("No se pudo guardar el cupón. Actualiza la página e inténtalo de nuevo.");
+  await logAudit("update_coupon", "coupon", id, input);
+  return data;
+}
+
+export async function deleteCoupon(id: string): Promise<void> {
+  const { data, error } = await db().rpc("admin_delete_coupon", { p_coupon_id: id });
+  if (error) throw error;
+  if (typeof data !== "string" || !data) throw new Error("No se pudo eliminar el cupón.");
+  await logAudit("delete_coupon", "coupon", id, { code: data });
 }
 
 export async function setCouponActive(id: string, active: boolean): Promise<void> {
